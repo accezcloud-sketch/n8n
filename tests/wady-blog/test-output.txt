@@ -1,0 +1,159 @@
+
+# Structure, node types, credentials
+PASS same top-level keys as the original: name, nodes, connections, active, settings, tags, pinData
+PASS workflow is inactive
+PASS node names are unique
+PASS node ids are unique
+PASS every node type and version already exists in the Wady or Accez workflows 
+PASS the same credential references, none added: googleSheetsOAuth2Api:aPlOnNF1lEPwYkVQ:Google Sheets account | googlePalmApi:ctwWGjnx3iat3Soe:Google Gemini(PaLM) Api account | githubApi:dZ6HBZBJmSDSNW9z:GitHub account | facebookGraphApi:oolOyUaVNbBZFURu:Facebook Wady Cloud Page Token
+PASS credentials unchanged on Read Wady Topics
+PASS credentials unchanged on Gemini Model EN
+PASS credentials unchanged on Gemini Model AR
+PASS credentials unchanged on Push Blog to GitHub
+PASS credentials unchanged on Mark Topic as Used
+PASS credentials unchanged on Post Blog to Facebook Page
+PASS credentials unchanged on Log Failure to Sheet
+PASS every connection references existing nodes 
+PASS no secrets in parameters
+PASS Facebook message template has no long dashes
+PASS code parses: Skip Unless Due
+PASS code parses: Find First Pending Topic
+PASS code parses: Clean English Output
+PASS code parses: Clean Arabic Output
+PASS code parses: Assemble Blog File
+PASS code parses: Prepare Sheet Update
+PASS code parses: Format Failure Row
+PASS code parses: Collect Existing Posts
+PASS code parses: Prepare Duplicate Sheet Update
+PASS code parses: Quality Gate
+PASS code parses: Decide Retry
+PASS code parses: Prepare Skipped Sheet Update
+
+# (b) Happy path: a draft full of known defects (dashes, **bold**, >160 description, >>, ===, ###, numbered list, stats) is auto-fixed and published on the first attempt
+PASS published (status published) issues: all checks passed
+PASS first attempt, no rewrite (1 gate runs)
+PASS file path src/content/blog/case-studies-your-secret-weapon-for-clients.md
+PASS pushed to master
+PASS no long dashes anywhere in the file
+PASS title dash became a colon: Case Studies: Your Secret Weapon for Clients
+PASS descriptions are 160 characters or fewer (109, 129)
+PASS unsourced statistic removed
+PASS example percentages removed too
+PASS invented attributed testimonial removed
+PASS a stray ">>" quote became a plain paragraph
+PASS long description cut at a comma, not mid-phrase: Learn how to leverage client success stories in case studies to demonstrate your digital marketing expertise.
+PASS no ">>" lines and no "===" lines
+PASS no bold or ### headings
+PASS the 2 valid internal links per language are kept unchanged: [digital marketing](/en/services/digital-marketing) [customer reviews](/en/blog/leverage-reviews-to-boost-online-sales) [التسويق الرقمي](/ar/services/digital-marketing) [تقييمات العملاء](/ar/blog/leverage-reviews-to-boost-online-sales)
+PASS the external link became plain text
+PASS numbered list became bullets
+PASS exactly one English FAQ heading (was "## FAQs")
+PASS exactly one Arabic FAQ heading (was a variant plus a repeated one)
+PASS each FAQ has 3 items as "> question" + answer line (3, 3)
+PASS FAQ answer separated by a blank line was joined back to its question
+PASS Levantine month name replaced with the Saudi one
+PASS English line removed from the Arabic half
+PASS both halves open with the summary block
+PASS dateAr uses the Saudi month name: ١٩ نوفمبر ٢٠٢٦
+PASS isoDate and serviceNum
+PASS the website's own tests/content.test.mjs (with its link rules) passes on the published file with its links
+PASS sheet row marked used with today
+PASS Facebook message: no long dashes, www link
+PASS waits for the deploy before posting to Facebook
+PASS Output Success lists the automatic fixes
+  auto fixes: removed separator lines (===, ---); removed bold; named the FAQ heading exactly; joined a FAQ answer to its question; turned ### headings into ## headings; turned numbered or starred lists into "- " bullets; replaced ">>" with ">"; removed an attributed quote (no invented testimonials); replaced long dashes; removed an unsourced statistic; turned a stray quote into a paragraph; removed a link to another website; named the Arabic FAQ heading exactly; removed a repeated FAQ heading; removed a repeated FAQ question; used Saudi month names in Arabic; removed English text from the Arabic half; replaced long dashes in title; replaced long dashes in titleAr; replaced long dashes in excerpt; shortened description to 160 characters or fewer; shortened descriptionAr to 160 characters or fewer
+PASS English prompt has the topic and no rejection block on the first attempt
+PASS Arabic prompt is the native-writing brief and contains the English article
+
+# (a) A clean article passes unchanged and is committed
+PASS clean article published on the first attempt
+PASS no automatic fixes were needed ()
+PASS committed file is identical to the clean input (the gate is idempotent)
+PASS commit message and branch: feat(blog): add case-studies-your-secret-weapon-for-clients
+
+# Internal links: valid ones are kept, every other link becomes plain text, nothing broken reaches GitHub
+PASS test setup: the closing sentences used to insert links exist
+PASS links: valid /en/ link in a FAQ answer and valid /ar/ link in a bullet kept unchanged, 3 links per language, no link fixes ()
+PASS links: a link to a page or article that does not exist becomes its anchor text
+PASS links: an /ar/ link in the English part and an /en/ link in the Arabic part become plain text
+PASS links: external https and http links become plain text
+PASS links: a link to the article itself becomes plain text (even if its address were in the list)
+PASS links: a link in a ## heading becomes plain text (both languages)
+PASS links: a link in a FAQ question becomes plain text (both languages)
+PASS links: a link in the summary block becomes plain text
+PASS links: the 4th link in a language becomes plain text, the first 3 stay
+PASS links: a second link to the same page becomes plain text
+PASS links: GitHub listing failed: static pages are still linked, article links become plain text
+PASS links: 20 kinds of broken link syntax: 20 fixed, 0 rejected, no link-shaped leftovers in a passed file 
+PASS links: every fixed broken-link draft passes the site test (20 files)
+PASS links: control check: the site test does reject a broken link the gate has not fixed
+PASS links: a broken link left in the title is caught by the final check (not pushed); a clean link in the excerpt becomes plain text
+PASS links: a run with broken and invalid links pushes only a file that passes the site test (published, links kept: [customer reviews](/en/blog/leverage-reviews-to-boost-online-sales) [تقييمات العملاء](/ar/blog/leverage-reviews-to-boost-online-sales))
+
+# Writer prompts: the list of valid addresses
+PASS the list has the 13 site pages and every other article (80)
+PASS English prompt lists every valid /en/ address and no other address (80) 
+PASS Arabic prompt lists every valid /ar/ address and no other address, the English brief has no /en/ links (80) 
+PASS both prompts give the link rules (2 to 3 links, not in headings, FAQ questions or the summary)
+PASS the Arabic prompt shows the English links as their words only
+PASS GitHub listing failed: the prompt offers only the 13 site pages, no article links
+PASS GitHub listing failed: the article is still published, with its article links as plain text
+
+# Facebook failure never fails the run
+PASS published, Output Success says the Facebook post failed
+
+# (d) Duplicate topics are not written; the run moves on
+PASS topic repeating an existing article marked: duplicate: article case-studies-your-secret-weapon-for-clients (4 shared words (overlap 100%))
+PASS the next pending topic was written in the same run
+PASS its file: src/content/blog/choosing-colours-for-a-saudi-restaurant-brand.md
+PASS repeat of a topic already used in the sheet caught even when the GitHub listing fails: duplicate: sheet topic "How to choose a domain name for your business" (3 shared words (overlap 100%))
+
+# (c) A draft that cannot be fixed is rewritten, then skipped, and the run moves on (no person needed)
+PASS 3 attempts for the broken topic
+PASS row marked skipped with the reasons: skipped: English part has only 7 words (the output may be cut off); English part does not 
+PASS the rewrite prompt carries the exact problems
+PASS the next pending topic is published in the same run
+PASS skipped row is not counted as published by the cadence gate (only one "used")
+
+# Only the Arabic half is broken: only the Arabic step is asked again
+PASS one English call, two Arabic calls, then published
+PASS the Arabic rewrite prompt carries the problems
+
+# Every pending topic fails: each is skipped, at most 3 topics per run, no red run
+PASS 3 skipped, the 4th waits for the next run
+
+# Address collisions and cadence
+PASS title address taken: the topic address is used instead (src/content/blog/a-brand-new-topic-about-loyalty-cards.md)
+PASS published yesterday: nothing runs today
+
+# Slugs
+PASS apostrophe dropped, not "brand-s": your-brands-voice-consistency-across-all-channels
+PASS long title cut on a whole word without a dangling small word: why-every-saudi-restaurant-needs-a-clear-brand-identity
+
+# Stress: every published article run through the Quality Gate (as if Gemini had written it)
+  passed 26 / 68 existing articles; failures by reason:
+    41  Arabic part does not open with the summary block (N to N lines starting with "> ", N to N words)
+    38  English part does not open with the summary block (N to N lines starting with "> ", N to N words)
+    25  English part has N FAQ headings "## Frequently Asked Questions" (must be exactly N)
+    25  Arabic part has N FAQ headings "## الأسئلة الشائعة" (must be exactly N)
+    1  English part has only N words (the output may be cut off)
+    1  Arabic part is missing, too short or not in Arabic
+  auto fixes applied:
+    68  removed a link to a page that does not exist
+    68  used Saudi month names in Arabic
+    23  removed an unsourced statistic
+    9  replaced long dashes
+    8  removed a link in the summary block
+    8  turned a stray quote into a paragraph
+    8  separated headings, lists and quotes with blank lines
+    6  took the FAQ answer out of the quote
+    5  added the "> " marks to the Arabic summary block
+    3  turned numbered or starred lists into "- " bullets
+    2  removed code formatting
+    1  removed a FAQ question whose answer was removed
+    1  kept the first 3 FAQ questions
+    1  removed a Cloud Valley figure or promise
+PASS the website test passes on all 68 articles after the gate's fixes (even the ones the gate would send back)
+PASS no long dashes left in any fixed article
+
+108 checks, ALL PASSED

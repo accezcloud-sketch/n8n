@@ -8,3 +8,6 @@ docker-compose.override.yml
 
 # Local topic plan for the Google Sheet (not published)
 topics/
+
+# Wady blog offline test scratch output
+tests/wady-blog/out/

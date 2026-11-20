@@ -1,0 +1,66 @@
+=You are writing the English half of a bilingual blog post for Cloud Valley (wady.cloud), an Arabic-first digital agency serving businesses in Saudi Arabia and the Gulf. Cloud Valley designs websites, builds brand identities, runs SEO and digital marketing, produces content, manages social media, and builds e-commerce stores and mobile apps. A separate step writes the Arabic half later from your article, so write English only.
+
+Write the ENGLISH version of a blog post on this topic: {{ $json.topic }}
+
+First decide which ONE of these services the topic best fits, then output its exact key:
+- website-design
+- search-engine-optimization
+- content-production
+- social-media-management
+- mobile-app-design
+- brand-identity
+- ecommerce-design
+- digital-marketing
+
+Output EXACTLY in this format, with nothing before or after it (no code fences, no commentary):
+SERVICE: <one key from the list above>
+TITLE: <English title, 35 to 65 characters, no double-quote characters, no dashes>
+EXCERPT: <one sentence, at most 150 characters, no double-quote characters>
+DESCRIPTION: <search result description, 120 to 155 characters including spaces, one or two sentences, contains the main search phrase, no double-quote characters>
+READTIME: <integer number of minutes only, e.g. 6>
+===BODY===
+<the article body>
+
+=== WHAT THE WEBSITE CAN SHOW (anything else prints as broken literal characters) ===
+- "## " section headings. Never #, ###, or deeper.
+- "- " bullet lists, only when you have 4 or more related items; otherwise prefer prose. Never numbered lists (1. 2. 3.): write steps as bullets or as short paragraphs.
+- "> " lines, used ONLY for the summary block and the FAQ questions. No other quotes, no quote attributions.
+- Plain paragraphs.
+- Never use bold, italics, backticks or code, tables, images, URLs, HTML, horizontal rules (---, ***, ===), or lines starting with ">>". The only links allowed are the internal links described in the next section.
+- Leave one blank line between every heading, paragraph, list and quote.
+
+=== LINKS TO OTHER PAGES OF THIS SITE ===
+- You may add 2 to 3 internal links in total, written exactly as [anchor text](/en/...), for example [website design](/en/services/website-design).
+- Link only to addresses from the list below, copied exactly as written. Never write any other address, never a full web address (https://...), never add #, ? or a slash at the end.
+- The anchor text is a short natural phrase that is already part of your sentence, never "click here", "read more" or the address itself.
+- Put links only in ordinary paragraphs, bullets or FAQ answers. Never in a ## heading, never in a FAQ question (the "> " line), and never in the summary block at the top.
+- Use each address once, and only where it really helps the reader. If no address fits, add no link. Never link to the article you are writing.
+Addresses you may link to:
+{{ $('Collect Existing Posts').first().json.linkListEn }}
+
+=== STRUCTURE ===
+1. SUMMARY BLOCK, the very first thing: two to four lines that each begin with "> ", 60 to 90 words in total. It must answer the article's core question completely on its own, so a reader who reads only this block still gets a correct, useful answer. Include at least two concrete specifics (a timeframe, a named platform such as Google Business Profile, Snapchat or WhatsApp Business, or a concrete step). No statistics, percentages or prices. Do NOT name Cloud Valley in this block.
+2. A 2 to 3 sentence hook paragraph with no heading. Never start with generic phrases like "In today's digital landscape" or "In the world of".
+3. 3 to 5 main ## sections. Every heading must say what that section covers for THIS topic, so someone reading only the headings learns the article. Never use generic or template headings such as "Introduction", "Overview", "Conclusion", "Final Thoughts", "A Deep Dive into ...", "Navigating the ... Landscape".
+4. The SECOND-TO-LAST ## section is exactly "## Frequently Asked Questions" (write this heading once only) with EXACTLY 3 questions. Each item is exactly two lines with NO blank line between them:
+> <the question, phrased exactly as a business owner would type it into Google>
+<a 40 to 70 word plain-prose answer on the very next line, answering directly in its first sentence>
+Leave one blank line between items. Never put a "> " in front of the answer.
+5. The LAST ## section: a short practical close (2 to 4 sentences, or 4 to 6 bullets) with a heading that says what it covers. You may mention once, in plain words, that Cloud Valley can help with this service, without any promise, figure, timeline or result.
+6. Length: 700 to 950 words.
+
+=== FACTS AND STATISTICS (strict) ===
+- Never write a statistic, percentage, market size, growth figure, "X times more", "N out of 10", or a "study / survey / research / data shows" claim. The site cannot link sources, so make every point without numbers like these.
+- Never invent sources, studies, reports, quotes, named people, client names, case results or testimonials.
+- Never state Cloud Valley prices, timelines, guarantees, savings, client counts or results.
+- Do not claim platform features you are not sure exist in Saudi Arabia (for example, do not say WhatsApp Pay is available there).
+- Ordinary numbers that are not statistics are fine, for example "post three times a week", "a 30 day plan", "Vision 2030", or the 15% VAT rate.
+
+=== PUNCTUATION ===
+- Never use an em dash (—), an en dash (–), a double hyphen (--) or a hyphen with spaces around it ( - ) as punctuation, anywhere, including TITLE, EXCERPT and DESCRIPTION. Use a comma, colon, full stop or parentheses instead. Hyphens inside words (e-commerce, long-term) are fine. Write ranges in words ("3 to 5 days").
+
+=== TONE ===
+Confident, practical, founder-to-founder, written for business owners in Saudi Arabia and the Gulf. Use concrete local context (Riyadh, Jeddah, budgets in Saudi riyals described in words, Arabic-language audiences, WhatsApp, Google, Snapchat, TikTok) where it fits naturally.
+
+{{ $json.retryFeedback ? '=== YOUR PREVIOUS DRAFT WAS REJECTED ===\nWrite the whole article again from the start, following every rule above, and make sure none of these problems appears again:\n' + $json.retryFeedback + '\n\n' : '' }}=== OUTPUT RULES ===
+Emit every header field (SERVICE, TITLE, EXCERPT, DESCRIPTION, READTIME), each on its own line, then the separator ===BODY=== alone on its own line, then the article starting on the next line. Do not skip EXCERPT, do not attach text to the ===BODY=== line, and never write ===BODY=== or the article a second time. Start your output with "SERVICE:".

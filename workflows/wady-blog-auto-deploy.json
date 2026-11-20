@@ -81,7 +81,7 @@
         400
       ],
       "parameters": {
-        "jsCode": "const items = $input.all();\nif (!items || items.length === 0) {\n  throw new Error('No data received from Google Sheets. Check the sheet ID, tab name, and permissions.');\n}\nfor (let i = 0; i < items.length; i++) {\n  const row = items[i].json;\n  const keys = Object.keys(row).filter(k => k !== 'row_number');\n  const colA = keys[0];\n  const colB = keys[1];\n  const colC = keys.length > 2 ? keys[2] : null;\n  if (colB && row[colB] && row[colB].toString().toLowerCase().trim() === 'pending' && row[colA] && row[colA].toString().trim()) {\n    const topic = row[colA].toString().trim();\n    return [{ json: { topic, rowNumber: row.row_number || (i + 2), colA, colB, colC } }];\n  }\n}\nthrow new Error('No pending topics found in the Wady Topics sheet (column B must contain \"pending\").');\n"
+        "jsCode": "// Picks the first row whose status (column B) is \"pending\".\n// The run comes back here after a topic is skipped (failed the Quality Gate 3\n// times) or is a duplicate, so the next pending topic is written in the same\n// run. At most 3 topics per run, so a bad sheet can never loop for long.\nconst MAX_TOPICS_PER_RUN = 3;\nif ($runIndex >= MAX_TOPICS_PER_RUN) return [];\n\nconst items = $input.all();\nif (!items || items.length === 0) {\n  throw new Error('No data received from Google Sheets. Check the sheet ID, tab name, and permissions.');\n}\nfor (let i = 0; i < items.length; i++) {\n  const row = items[i].json;\n  const keys = Object.keys(row).filter(k => k !== 'row_number');\n  const colA = keys[0];\n  const colB = keys[1];\n  const colC = keys.length > 2 ? keys[2] : null;\n  const status = colB && row[colB] != null ? row[colB].toString().toLowerCase().trim() : '';\n  if (status === 'pending' && row[colA] && row[colA].toString().trim()) {\n    // Kept exactly as written in the sheet: the sheet update matches the row by this value.\n    const topic = row[colA].toString();\n    return [{ json: { topic, rowNumber: row.row_number || (i + 2), colA, colB, colC } }];\n  }\n}\n// A later pass (after a skipped or duplicate topic) ends quietly when nothing is left.\nif ($runIndex > 0) return [];\nthrow new Error('No pending topics found in the Wady Topics sheet (column B must contain \"pending\").');\n"
       },
       "onError": "stopWorkflow"
     },
@@ -91,12 +91,12 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        880,
+        1540,
         400
       ],
       "parameters": {
         "promptType": "define",
-        "text": "=You are writing a bilingual blog post for Cloud Valley (wady.cloud), an Arabic-first digital agency serving businesses in Saudi Arabia and the Gulf. Cloud Valley designs websites, builds brand identities, runs SEO and digital marketing, produces content, manages social media, and builds e-commerce stores and mobile apps.\n\nWrite the ENGLISH version of a blog post on this topic: {{ $json.topic }}\n\nFirst decide which ONE of these services the topic best fits, then output its exact key:\n- website-design\n- search-engine-optimization\n- content-production\n- social-media-management\n- mobile-app-design\n- brand-identity\n- ecommerce-design\n- digital-marketing\n\nOutput EXACTLY in this format, with nothing before or after it (no code fences, no commentary):\nSERVICE: <one key from the list above>\nTITLE: <compelling English title, under 70 characters, no double-quote characters>\nEXCERPT: <one-sentence summary, no double-quote characters>\nDESCRIPTION: <one to two sentence SEO description, no double-quote characters>\nREADTIME: <integer number of minutes only, e.g. 8>\n===BODY===\n<the article body in markdown>\n\nBody rules — the site renderer supports ONLY the following, and anything else renders as broken literal text:\n- Use ## for section headings. NEVER use #, ###, or deeper.\n- Use - (hyphen) for bullet lists, and only when you have 4+ related items; otherwise prefer prose.\n- Use > for blockquotes; you may end a quote with a line like \"— Sarah, founder\" for attribution.\n- Do NOT use bold, italics, backticks/code, tables, images, or links — they are not supported and will show as raw characters.\n- FIRST, before anything else, output a SUMMARY BLOCK: two to four lines that each begin with \"> \". 60-90 words total. It must answer the article's core question completely on its own, so a reader who reads only this block still gets a correct, useful answer. Include at least two concrete specifics (a number, a timeframe, a named platform, or a cost range in SAR). Do NOT name Cloud Valley in this block, and do NOT end it with an attribution line.\n- THEN a 2-3 sentence hook paragraph with no heading.\n- The SECOND-TO-LAST ## section must be \"## Frequently Asked Questions\" containing EXACTLY 3 questions. Write each question on its own line beginning with \"> \" phrased exactly as a business owner would type it into Google, followed by a plain-prose answer of 40-70 words that answers directly in its first sentence.\n- 700-950 words across 5-7 ## sections (including the FAQ section).\n- Tone: confident, practical, founder-to-founder, written for business owners in Saudi Arabia and the Gulf. Use concrete local context (Riyadh, SAR budgets, Arabic-language audiences, WhatsApp, Google) where it fits naturally.\n- Emit every header field (SERVICE, TITLE, EXCERPT, DESCRIPTION, READTIME), each on its own line, then the separator ===BODY=== alone on its own line, then the article starting on the next line. Do not skip EXCERPT and do not attach text to the ===BODY=== line.\n- Start your output with \"SERVICE:\".\n",
+        "text": "=You are writing the English half of a bilingual blog post for Cloud Valley (wady.cloud), an Arabic-first digital agency serving businesses in Saudi Arabia and the Gulf. Cloud Valley designs websites, builds brand identities, runs SEO and digital marketing, produces content, manages social media, and builds e-commerce stores and mobile apps. A separate step writes the Arabic half later from your article, so write English only.\n\nWrite the ENGLISH version of a blog post on this topic: {{ $json.topic }}\n\nFirst decide which ONE of these services the topic best fits, then output its exact key:\n- website-design\n- search-engine-optimization\n- content-production\n- social-media-management\n- mobile-app-design\n- brand-identity\n- ecommerce-design\n- digital-marketing\n\nOutput EXACTLY in this format, with nothing before or after it (no code fences, no commentary):\nSERVICE: <one key from the list above>\nTITLE: <English title, 35 to 65 characters, no double-quote characters, no dashes>\nEXCERPT: <one sentence, at most 150 characters, no double-quote characters>\nDESCRIPTION: <search result description, 120 to 155 characters including spaces, one or two sentences, contains the main search phrase, no double-quote characters>\nREADTIME: <integer number of minutes only, e.g. 6>\n===BODY===\n<the article body>\n\n=== WHAT THE WEBSITE CAN SHOW (anything else prints as broken literal characters) ===\n- \"## \" section headings. Never #, ###, or deeper.\n- \"- \" bullet lists, only when you have 4 or more related items; otherwise prefer prose. Never numbered lists (1. 2. 3.): write steps as bullets or as short paragraphs.\n- \"> \" lines, used ONLY for the summary block and the FAQ questions. No other quotes, no quote attributions.\n- Plain paragraphs.\n- Never use bold, italics, backticks or code, tables, images, URLs, HTML, horizontal rules (---, ***, ===), or lines starting with \">>\". The only links allowed are the internal links described in the next section.\n- Leave one blank line between every heading, paragraph, list and quote.\n\n=== LINKS TO OTHER PAGES OF THIS SITE ===\n- You may add 2 to 3 internal links in total, written exactly as [anchor text](/en/...), for example [website design](/en/services/website-design).\n- Link only to addresses from the list below, copied exactly as written. Never write any other address, never a full web address (https://...), never add #, ? or a slash at the end.\n- The anchor text is a short natural phrase that is already part of your sentence, never \"click here\", \"read more\" or the address itself.\n- Put links only in ordinary paragraphs, bullets or FAQ answers. Never in a ## heading, never in a FAQ question (the \"> \" line), and never in the summary block at the top.\n- Use each address once, and only where it really helps the reader. If no address fits, add no link. Never link to the article you are writing.\nAddresses you may link to:\n{{ $('Collect Existing Posts').first().json.linkListEn }}\n\n=== STRUCTURE ===\n1. SUMMARY BLOCK, the very first thing: two to four lines that each begin with \"> \", 60 to 90 words in total. It must answer the article's core question completely on its own, so a reader who reads only this block still gets a correct, useful answer. Include at least two concrete specifics (a timeframe, a named platform such as Google Business Profile, Snapchat or WhatsApp Business, or a concrete step). No statistics, percentages or prices. Do NOT name Cloud Valley in this block.\n2. A 2 to 3 sentence hook paragraph with no heading. Never start with generic phrases like \"In today's digital landscape\" or \"In the world of\".\n3. 3 to 5 main ## sections. Every heading must say what that section covers for THIS topic, so someone reading only the headings learns the article. Never use generic or template headings such as \"Introduction\", \"Overview\", \"Conclusion\", \"Final Thoughts\", \"A Deep Dive into ...\", \"Navigating the ... Landscape\".\n4. The SECOND-TO-LAST ## section is exactly \"## Frequently Asked Questions\" (write this heading once only) with EXACTLY 3 questions. Each item is exactly two lines with NO blank line between them:\n> <the question, phrased exactly as a business owner would type it into Google>\n<a 40 to 70 word plain-prose answer on the very next line, answering directly in its first sentence>\nLeave one blank line between items. Never put a \"> \" in front of the answer.\n5. The LAST ## section: a short practical close (2 to 4 sentences, or 4 to 6 bullets) with a heading that says what it covers. You may mention once, in plain words, that Cloud Valley can help with this service, without any promise, figure, timeline or result.\n6. Length: 700 to 950 words.\n\n=== FACTS AND STATISTICS (strict) ===\n- Never write a statistic, percentage, market size, growth figure, \"X times more\", \"N out of 10\", or a \"study / survey / research / data shows\" claim. The site cannot link sources, so make every point without numbers like these.\n- Never invent sources, studies, reports, quotes, named people, client names, case results or testimonials.\n- Never state Cloud Valley prices, timelines, guarantees, savings, client counts or results.\n- Do not claim platform features you are not sure exist in Saudi Arabia (for example, do not say WhatsApp Pay is available there).\n- Ordinary numbers that are not statistics are fine, for example \"post three times a week\", \"a 30 day plan\", \"Vision 2030\", or the 15% VAT rate.\n\n=== PUNCTUATION ===\n- Never use an em dash (—), an en dash (–), a double hyphen (--) or a hyphen with spaces around it ( - ) as punctuation, anywhere, including TITLE, EXCERPT and DESCRIPTION. Use a comma, colon, full stop or parentheses instead. Hyphens inside words (e-commerce, long-term) are fine. Write ranges in words (\"3 to 5 days\").\n\n=== TONE ===\nConfident, practical, founder-to-founder, written for business owners in Saudi Arabia and the Gulf. Use concrete local context (Riyadh, Jeddah, budgets in Saudi riyals described in words, Arabic-language audiences, WhatsApp, Google, Snapchat, TikTok) where it fits naturally.\n\n{{ $json.retryFeedback ? '=== YOUR PREVIOUS DRAFT WAS REJECTED ===\\nWrite the whole article again from the start, following every rule above, and make sure none of these problems appears again:\\n' + $json.retryFeedback + '\\n\\n' : '' }}=== OUTPUT RULES ===\nEmit every header field (SERVICE, TITLE, EXCERPT, DESCRIPTION, READTIME), each on its own line, then the separator ===BODY=== alone on its own line, then the article starting on the next line. Do not skip EXCERPT, do not attach text to the ===BODY=== line, and never write ===BODY=== or the article a second time. Start your output with \"SERVICE:\".",
         "batching": {}
       },
       "onError": "stopWorkflow",
@@ -110,7 +110,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
       "position": [
-        880,
+        1540,
         620
       ],
       "parameters": {
@@ -130,26 +130,26 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1760,
         400
       ],
       "parameters": {
-        "jsCode": "const raw = $input.first().json.text;\nif (!raw) throw new Error('No content received from Gemini (English).');\nlet clean = raw.trim();\nif (clean.startsWith('```')) {\n  clean = clean.replace(/^```[a-z]*\\n?/i, '').replace(/\\n?```$/, '').trim();\n}\n\n// The model sometimes mangles the body marker (writes \"---BODY\", glues it to the\n// first heading, or drops it entirely). Split robustly with layered fallbacks.\nfunction splitHeaderBody(text) {\n  const m = text.match(/[-=]{2,}\\s*BODY(?:\\s*[-=]{2,})?/i);\n  if (m) { const i = text.indexOf(m[0]); return [text.slice(0, i), text.slice(i + m[0].length)]; }\n  const rt = text.match(/^READTIME:.*$/mi);\n  if (rt) { const i = text.indexOf(rt[0]) + rt[0].length; return [text.slice(0, i), text.slice(i)]; }\n  const h = text.match(/^##\\s.*$/m);\n  if (h) { const i = text.indexOf(h[0]); return [text.slice(0, i), text.slice(i)]; }\n  return [text, ''];\n}\n\nconst [header, bodyRaw] = splitHeaderBody(clean);\nlet body = bodyRaw.trim()\n  .replace(/^[-=]{2,}\\s*BODY\\s*[-=]{0,}\\s*/i, '')\n  .replace(/^[-=]{3,}\\s*/, '')\n  .trim();\nif (!body) throw new Error('English body is empty after parsing the model output.');\n\nfunction field(name) {\n  const m = header.match(new RegExp('^' + name + ':\\\\s*(.+)$', 'mi'));\n  return m ? m[1].trim() : '';\n}\n\nconst validServices = ['website-design','search-engine-optimization','content-production','social-media-management','mobile-app-design','brand-identity','ecommerce-design','digital-marketing'];\nlet service = field('SERVICE').toLowerCase().replace(/[^a-z-]/g, '');\nif (!validServices.includes(service)) service = 'content-production';\n\nlet readMin = parseInt(field('READTIME'), 10);\nif (!readMin || readMin < 1) readMin = 8;\n\n// EXCERPT can be skipped by the model — fall back to DESCRIPTION, then first body sentence.\nlet enExcerpt = field('EXCERPT');\nif (!enExcerpt) {\n  const firstPara = body.split(/\\n\\s*\\n/).map(s => s.replace(/^#+\\s.*$/gm, '').trim()).find(s => s.length > 0) || '';\n  enExcerpt = (field('DESCRIPTION') || firstPara.split(/(?<=[.!?])\\s/)[0] || '').slice(0, 180);\n}\n\nconst ctx = $('Find First Pending Topic').first().json;\nreturn [{ json: {\n  topic: ctx.topic,\n  rowNumber: ctx.rowNumber,\n  colA: ctx.colA,\n  colB: ctx.colB,\n  colC: ctx.colC,\n  service,\n  enTitle: field('TITLE') || ctx.topic,\n  enExcerpt,\n  enDescription: field('DESCRIPTION') || enExcerpt,\n  enReadMin: readMin,\n  enBody: body,\n} }];\n"
+        "jsCode": "// Parses the English answer: SERVICE / TITLE / EXCERPT / DESCRIPTION / READTIME\n// header, then the body after ===BODY===. An empty or unreadable answer no longer\n// stops the run: the Quality Gate fails it and \"Decide Retry\" asks Gemini again.\nconst raw = String($input.first().json.text || '');\nlet clean = raw.replace(/\\r\\n/g, '\\n').trim();\nif (clean.startsWith('```')) {\n  clean = clean.replace(/^```[a-z]*\\n?/i, '').replace(/\\n?```$/, '').trim();\n}\n\n// The model sometimes mangles the body marker (writes \"---BODY\", glues it to the\n// first heading, or drops it entirely). Split robustly with layered fallbacks.\nfunction splitHeaderBody(text) {\n  const m = text.match(/[-=]{2,}\\s*BODY(?:\\s*[-=]{2,})?/i);\n  if (m) { const i = text.indexOf(m[0]); return [text.slice(0, i), text.slice(i + m[0].length)]; }\n  const rt = text.match(/^READTIME:.*$/mi);\n  if (rt) { const i = text.indexOf(rt[0]) + rt[0].length; return [text.slice(0, i), text.slice(i)]; }\n  const h = text.match(/^##\\s.*$/m);\n  if (h) { const i = text.indexOf(h[0]); return [text.slice(0, i), text.slice(i)]; }\n  return [text, ''];\n}\n\nconst [header, bodyRaw] = splitHeaderBody(clean);\nconst body = bodyRaw.trim()\n  .replace(/^[-=]{2,}\\s*BODY\\s*[-=]{0,}\\s*/i, '')\n  .replace(/^[-=]{3,}\\s*/, '')\n  .trim();\n\nfunction field(name) {\n  const m = header.match(new RegExp('^\\\\**' + name + '\\\\**:\\\\s*(.+)$', 'mi'));\n  return m ? m[1].trim() : '';\n}\n\nconst validServices = ['website-design','search-engine-optimization','content-production','social-media-management','mobile-app-design','brand-identity','ecommerce-design','digital-marketing'];\nlet service = field('SERVICE').toLowerCase().replace(/[^a-z-]/g, '');\nif (!validServices.includes(service)) service = 'content-production';\n\nlet readMin = parseInt(field('READTIME'), 10);\nif (!readMin || readMin < 1) readMin = 7;\n\nconst ctx = $('Find First Pending Topic').first().json;\n// On a rewrite, pass the Quality Gate's problems on to the Arabic step too.\nlet retryFeedback = '';\ntry {\n  const d = $('Decide Retry').first().json;\n  if (d && d.retry && d.topic === ctx.topic) retryFeedback = d.retryFeedback;\n} catch (e) { /* first draft */ }\n\nreturn [{ json: {\n  topic: ctx.topic,\n  rowNumber: ctx.rowNumber,\n  colA: ctx.colA,\n  colB: ctx.colB,\n  colC: ctx.colC,\n  service,\n  enTitle: field('TITLE'),\n  enExcerpt: field('EXCERPT'),\n  enDescription: field('DESCRIPTION'),\n  enReadMin: readMin,\n  enBody: body,\n  // The brief for the Arabic step: links shown as their words only, so the Arabic\n  // writer chooses its own /ar/ links instead of copying the /en/ ones.\n  enBrief: body.replace(/\\[([^[\\]\\n]+)\\]\\(([^()\\s]+)\\)/g, '$1'),\n  retryFeedback,\n} }];\n"
       },
       "onError": "stopWorkflow"
     },
     {
       "id": "gen-ar",
-      "name": "Generate Arabic Translation",
+      "name": "Generate Arabic Article",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        1320,
+        1980,
         400
       ],
       "parameters": {
         "promptType": "define",
-        "text": "=You are localizing a Cloud Valley (wady.cloud) blog post into Arabic for business owners in Saudi Arabia and the Gulf. Produce natural, Arabic-FIRST writing — not a literal translation. Use clear Modern Standard Arabic that reads warmly and professionally, the way a trusted Saudi business consultant would write. Localize examples naturally (Riyadh, SAR, WhatsApp, local market context).\n\nEnglish title: {{ $('Clean English Output').first().json.enTitle }}\nEnglish excerpt: {{ $('Clean English Output').first().json.enExcerpt }}\n\nEnglish article to localize:\n{{ $('Clean English Output').first().json.enBody }}\n\nOutput EXACTLY in this format, with nothing before or after it (no code fences, no commentary):\nTITLE: <Arabic title, no double-quote characters>\nEXCERPT: <one-sentence Arabic summary, no double-quote characters>\nDESCRIPTION: <one to two sentence Arabic SEO description, no double-quote characters>\nREADTIME: <integer number of minutes only, e.g. 8>\n===BODY===\n<the Arabic article body in markdown>\n\nBody rules — identical to the English version; the renderer supports ONLY these:\n- Use ## for section headings. NEVER #, ###, or deeper.\n- Use - (hyphen) for bullet lists; use > for blockquotes (a line may end with \"— الاسم\" for attribution).\n- Do NOT use bold, italics, backticks/code, tables, images, or links.\n- Mirror the English structure: the same number of ## sections in the same order.\n- The English article opens with a SUMMARY BLOCK of \"> \" lines before the hook paragraph. Reproduce it in Arabic in the same position, same length, same concrete specifics. Do not add an attribution line to it.\n- The English article contains a \"## Frequently Asked Questions\" section. Its Arabic heading MUST be exactly \"## الأسئلة الشائعة\" — do not translate the phrase yourself. Keep the same 3 questions, each on a line beginning with \"> \", each followed by a 40-70 word prose answer.\n- All Arabic headings must read as natural Arabic written for a Saudi business owner, not word-for-word translations of the English.\n- Emit every header field (TITLE, EXCERPT, DESCRIPTION, READTIME), each on its own line, then the separator ===BODY=== alone on its own line, then the article starting on the next line. Do not skip EXCERPT and do not attach text to the ===BODY=== line.\n- Start your output with \"TITLE:\".\n",
+        "text": "=You are a Saudi content writer at Cloud Valley (وادي السحاب, wady.cloud), an Arabic-first digital agency. Write the ARABIC article for business owners in Saudi Arabia and the Gulf, in clear Modern Standard Arabic that reads warmly and professionally, the way a trusted Saudi business consultant writes for Saudi readers.\n\nWrite it natively in Arabic. The English article below is your brief: it gives you the facts, the order of the sections and the FAQ questions. Do NOT translate it sentence by sentence. For each section, understand the point and write it the way it is naturally said in Arabic, with Arabic sentence structure, Saudi examples where they fit (Riyadh, Jeddah, Dammam, the Saudi riyal, WhatsApp, Snapchat, Google) and Arabic headings a Saudi business owner would use.\n\nEnglish title: {{ $('Clean English Output').first().json.enTitle }}\nEnglish excerpt: {{ $('Clean English Output').first().json.enExcerpt }}\n\n=== ENGLISH ARTICLE (the brief) ===\n{{ $('Clean English Output').first().json.enBrief }}\n=== END OF ENGLISH ARTICLE ===\n\nOutput EXACTLY in this format, with nothing before or after it (no code fences, no commentary):\nTITLE: <Arabic title, natural Arabic, no double-quote characters, no dashes>\nEXCERPT: <one Arabic sentence, at most 150 characters, no double-quote characters>\nDESCRIPTION: <Arabic search result description, 110 to 155 characters including spaces, no double-quote characters>\nREADTIME: <integer number of minutes only, e.g. 6>\n===BODY===\n<the Arabic article>\n\n=== WHAT THE WEBSITE CAN SHOW (identical to the English rules) ===\n- \"## \" headings only (never #, ###, or deeper), \"- \" bullets (never numbered lists), plain paragraphs, and \"> \" lines ONLY for the summary block and the FAQ questions.\n- Never use bold, italics, code, tables, images, URLs, HTML, horizontal rules (---, ***, ===), lines starting with \">>\", or quote attributions. The only links allowed are the internal links described in the next section.\n- Leave one blank line between every heading, paragraph, list and quote.\n\n=== LINKS TO OTHER PAGES OF THIS SITE ===\n- You may add 2 to 3 internal links in total, written exactly as [anchor text](/ar/...), for example [تصميم المواقع](/ar/services/website-design).\n- Link only to addresses from the list below, copied exactly as written. Every address starts with /ar/: never link to an /en/ address, never write any other address, never a full web address (https://...), never add #, ? or a slash at the end.\n- The anchor text is a short natural Arabic phrase that is already part of your sentence, never \"اضغط هنا\" or the address itself.\n- Put links only in ordinary paragraphs, bullets or FAQ answers. Never in a ## heading, never in a FAQ question (the \"> \" line), and never in the summary block at the top.\n- Use each address once, and only where it really helps the reader. If no address fits, add no link. Never link to the article you are writing.\nAddresses you may link to:\n{{ $('Collect Existing Posts').first().json.linkListAr }}\n\n=== STRUCTURE (same sections, same order as the English) ===\n1. Summary block first: two to four lines that each begin with \"> \", 60 to 90 words, answering the core question on its own, with the same concrete specifics as the English summary. Do not name وادي السحاب in it.\n2. A short opening paragraph with no heading.\n3. The same number of ## sections in the same order. Every heading is natural Arabic that says what the section covers, never a word-for-word translation and never a generic heading such as \"مقدمة\" or \"الخلاصة\" or \"الخاتمة\".\n4. The FAQ heading must be exactly \"## الأسئلة الشائعة\", written once only. Do not translate the phrase yourself. Keep the same 3 questions, each written as two lines with NO blank line between them:\n> <the question in natural Arabic, as a Saudi business owner would type it into Google>\n<a 40 to 70 word Arabic answer on the very next line, answering directly in its first sentence>\nLeave one blank line between items. Never put a \"> \" in front of the answer.\n5. The closing section last, as in the English.\n\n=== FACTS (strict) ===\n- Add no facts, numbers, statistics, prices, sources, names or promises that are not in the English article. If the English has none, write none.\n- Never state Cloud Valley (وادي السحاب) prices, timelines, guarantees, savings, client counts or results.\n\n=== SAUDI CONVENTIONS ===\n- Every heading, sentence, FAQ question and bullet is in Arabic. Never leave an English sentence or heading in the Arabic article. Brand and platform names may stay in Latin letters (Google, WhatsApp, Instagram, Snapchat, TikTok, Shopify, Salla).\n- Month names, if any: يناير، فبراير، مارس، أبريل، مايو، يونيو، يوليو، أغسطس، سبتمبر، أكتوبر، نوفمبر، ديسمبر. Never كانون، شباط، آذار، نيسان، أيار، حزيران، تموز، آب، أيلول، تشرين.\n- Currency: ريال سعودي. Use Arabic punctuation (، ؛ ؟).\n- Never use an em dash (—), an en dash (–), a double hyphen (--) or a hyphen with spaces around it ( - ) as punctuation, anywhere, including TITLE, EXCERPT and DESCRIPTION. Use the Arabic comma or a colon instead.\n\n{{ $json.retryFeedback ? '=== THE PREVIOUS VERSION WAS REJECTED ===\\nMake sure none of these problems appears in your Arabic article (problems about the English part do not apply to you):\\n' + $json.retryFeedback + '\\n\\n' : '' }}=== OUTPUT RULES ===\nEmit every header field (TITLE, EXCERPT, DESCRIPTION, READTIME), each on its own line, then the separator ===BODY=== alone on its own line, then the Arabic article starting on the next line. Never repeat the English article, never write ===BODY=== or the article a second time. Start your output with \"TITLE:\".",
         "batching": {}
       },
       "onError": "stopWorkflow",
@@ -163,7 +163,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
       "position": [
-        1320,
+        1980,
         620
       ],
       "parameters": {
@@ -183,11 +183,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        2200,
         400
       ],
       "parameters": {
-        "jsCode": "const raw = $input.first().json.text;\nif (!raw) throw new Error('No content received from Gemini (Arabic).');\nlet clean = raw.trim();\nif (clean.startsWith('```')) {\n  clean = clean.replace(/^```[a-z]*\\n?/i, '').replace(/\\n?```$/, '').trim();\n}\n\n// Same robust split as the English node — tolerate a mangled or missing marker.\nfunction splitHeaderBody(text) {\n  const m = text.match(/[-=]{2,}\\s*BODY(?:\\s*[-=]{2,})?/i);\n  if (m) { const i = text.indexOf(m[0]); return [text.slice(0, i), text.slice(i + m[0].length)]; }\n  const rt = text.match(/^READTIME:.*$/mi);\n  if (rt) { const i = text.indexOf(rt[0]) + rt[0].length; return [text.slice(0, i), text.slice(i)]; }\n  const h = text.match(/^##\\s.*$/m);\n  if (h) { const i = text.indexOf(h[0]); return [text.slice(0, i), text.slice(i)]; }\n  return [text, ''];\n}\n\nconst [header, bodyRaw] = splitHeaderBody(clean);\nlet body = bodyRaw.trim()\n  .replace(/^[-=]{2,}\\s*BODY\\s*[-=]{0,}\\s*/i, '')\n  .replace(/^[-=]{3,}\\s*/, '')\n  .trim();\nif (!body) throw new Error('Arabic body is empty after parsing the model output.');\n\nfunction field(name) {\n  const m = header.match(new RegExp('^' + name + ':\\\\s*(.+)$', 'mi'));\n  return m ? m[1].trim() : '';\n}\n\nconst en = $('Clean English Output').first().json;\nlet readMin = parseInt(field('READTIME'), 10);\nif (!readMin || readMin < 1) readMin = en.enReadMin;\n\nlet arExcerpt = field('EXCERPT');\nif (!arExcerpt) {\n  const firstPara = body.split(/\\n\\s*\\n/).map(s => s.replace(/^#+\\s.*$/gm, '').trim()).find(s => s.length > 0) || '';\n  arExcerpt = (field('DESCRIPTION') || firstPara).slice(0, 180);\n}\n\nreturn [{ json: {\n  ...en,\n  arTitle: field('TITLE') || en.enTitle,\n  arExcerpt,\n  arDescription: field('DESCRIPTION') || arExcerpt,\n  arReadMin: readMin,\n  arBody: body,\n} }];\n"
+        "jsCode": "// Parses the Arabic answer (TITLE / EXCERPT / DESCRIPTION / READTIME, then the\n// body after ===BODY===). Like the English step, an empty answer does not stop\n// the run: the Quality Gate fails it and only the Arabic step is asked again.\nconst raw = String($input.first().json.text || '');\nlet clean = raw.replace(/\\r\\n/g, '\\n').trim();\nif (clean.startsWith('```')) {\n  clean = clean.replace(/^```[a-z]*\\n?/i, '').replace(/\\n?```$/, '').trim();\n}\n\nfunction splitHeaderBody(text) {\n  const m = text.match(/[-=]{2,}\\s*BODY(?:\\s*[-=]{2,})?/i);\n  if (m) { const i = text.indexOf(m[0]); return [text.slice(0, i), text.slice(i + m[0].length)]; }\n  const rt = text.match(/^READTIME:.*$/mi);\n  if (rt) { const i = text.indexOf(rt[0]) + rt[0].length; return [text.slice(0, i), text.slice(i)]; }\n  const h = text.match(/^##\\s.*$/m);\n  if (h) { const i = text.indexOf(h[0]); return [text.slice(0, i), text.slice(i)]; }\n  return [text, ''];\n}\n\nconst [header, bodyRaw] = splitHeaderBody(clean);\nconst body = bodyRaw.trim()\n  .replace(/^[-=]{2,}\\s*BODY\\s*[-=]{0,}\\s*/i, '')\n  .replace(/^[-=]{3,}\\s*/, '')\n  .trim();\n\nfunction field(name) {\n  const m = header.match(new RegExp('^\\\\**' + name + '\\\\**:\\\\s*(.+)$', 'mi'));\n  return m ? m[1].trim() : '';\n}\n\nconst en = $('Clean English Output').first().json;\nlet readMin = parseInt(field('READTIME'), 10);\nif (!readMin || readMin < 1) readMin = en.enReadMin;\n\nreturn [{ json: {\n  ...en,\n  arTitle: field('TITLE'),\n  arExcerpt: field('EXCERPT'),\n  arDescription: field('DESCRIPTION'),\n  arReadMin: readMin,\n  arBody: body,\n} }];\n"
       },
       "onError": "stopWorkflow"
     },
@@ -197,11 +197,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        2420,
         400
       ],
       "parameters": {
-        "jsCode": "const d = $input.first().json;\n\n// Map the AI-chosen service to its blog number + bilingual kicker (matches existing posts in the repo)\nconst SERVICES = {\n  'website-design':             { num: 1, kicker: 'Design',            kickerAr: 'تصميم' },\n  'search-engine-optimization': { num: 2, kicker: 'SEO',               kickerAr: 'سيو' },\n  'content-production':         { num: 3, kicker: 'Content',           kickerAr: 'محتوى' },\n  'social-media-management':    { num: 4, kicker: 'Social media',      kickerAr: 'سوشيال ميديا' },\n  'mobile-app-design':          { num: 5, kicker: 'Mobile apps',       kickerAr: 'تطبيقات' },\n  'brand-identity':             { num: 6, kicker: 'Brand identity',    kickerAr: 'هوية تجارية' },\n  'ecommerce-design':           { num: 7, kicker: 'E-commerce',        kickerAr: 'تجارة إلكترونية' },\n  'digital-marketing':          { num: 8, kicker: 'Digital marketing', kickerAr: 'تسويق إلكتروني' },\n};\nconst svc = SERVICES[d.service] || SERVICES['content-production'];\n\n// Dates (code node $now respects the instance timezone, Asia/Riyadh)\nconst now = $now;\nconst iso = now.toFormat('yyyy-MM-dd');\nconst enMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];\nconst arMonths = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];\nconst y = now.year, mo = now.month, day = now.day;\nconst enDate = enMonths[mo - 1] + ' ' + day + ', ' + y;\nconst toAr = (n) => String(n).replace(/[0-9]/g, (ch) => '٠١٢٣٤٥٦٧٨٩'[ch]);\nconst arDate = toAr(day) + ' ' + arMonths[mo - 1] + ' ' + toAr(y);\n\nconst num = String(svc.num).padStart(2, '0');\nconst numAr = toAr(num);\n\nconst enRead = d.enReadMin + ' min';\nconst arUnit = (d.arReadMin >= 3 && d.arReadMin <= 10) ? 'دقائق' : 'دقيقة';\nconst arRead = toAr(d.arReadMin) + ' ' + arUnit;\n\n// Wrap every text value in double quotes; the repo frontmatter parser strips one\n// surrounding pair, so we replace any inner double quote with a typographic one.\nconst q = (s) => '\"' + String(s == null ? '' : s).replace(/\"/g, '’').replace(/\\r?\\n/g, ' ').trim() + '\"';\n\nconst fm = [\n  '---',\n  'title: ' + q(d.enTitle),\n  'titleAr: ' + q(d.arTitle),\n  'excerpt: ' + q(d.enExcerpt),\n  'excerptAr: ' + q(d.arExcerpt),\n  'description: ' + q(d.enDescription),\n  'descriptionAr: ' + q(d.arDescription),\n  'num: ' + num,\n  'numAr: ' + numAr,\n  'kicker: ' + q(svc.kicker),\n  'kickerAr: ' + q(svc.kickerAr),\n  'date: ' + q(enDate),\n  'dateAr: ' + q(arDate),\n  'isoDate: ' + iso,\n  'readTime: ' + q(enRead),\n  'readTimeAr: ' + q(arRead),\n  'serviceNum: ' + num,\n  '---',\n].join('\\n');\n\n// Defensive normalization: enforce the renderer's supported markdown subset\nfunction normalize(md) {\n  let t = (md || '').trim();\n  t = t.replace(/^(\\s*)\\*\\s+/gm, '$1- ');   // * bullets -> - bullets\n  t = t.replace(/^#{3,}\\s*/gm, '## ');        // ### or deeper -> ##\n  t = t.replace(/\\*\\*(.+?)\\*\\*/g, '$1');      // strip **bold**\n  return t.trim();\n}\nconst enBody = normalize(d.enBody);\nconst arBody = normalize(d.arBody);\nconst fileBody = enBody + '\\n\\n<!-- AR -->\\n\\n' + arBody;\nconst fileContent = fm + '\\n\\n' + fileBody + '\\n';\n\n// Slug from the English title (<= 60 chars, no trailing hyphen)\nlet slug = (d.enTitle || d.topic).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nif (slug.length > 60) {\n  const cut = slug.substring(0, 60);\n  const lh = cut.lastIndexOf('-');\n  slug = lh > 0 ? cut.substring(0, lh) : cut;\n}\nslug = slug.replace(/-$/, '') || ('post-' + iso);\n\nreturn [{ json: {\n  topic: d.topic,\n  rowNumber: d.rowNumber,\n  colA: d.colA,\n  colB: d.colB,\n  colC: d.colC,\n  todayDate: iso,\n  service: d.service,\n  num,\n  slug,\n  articleTitle: d.enTitle,\n  fileContent,\n} }];\n"
+        "jsCode": "// Collects the two Gemini answers into structured data for the Quality Gate:\n// `frontmatter` (one object, English + Arabic fields), the two bodies, and the\n// article address (slug). The file itself is written by \"Quality Gate\", so all\n// fixes and checks happen in one place before anything is pushed.\nconst d = $input.first().json;\nconst plan = $('Collect Existing Posts').first().json;\nconst existingSlugs = plan.existingSlugs || [];\n\n// The AI-chosen service -> its number + bilingual kicker (matches existing posts)\nconst SERVICES = {\n  'website-design':             { num: 1, kicker: 'Design',            kickerAr: 'تصميم' },\n  'search-engine-optimization': { num: 2, kicker: 'SEO',               kickerAr: 'سيو' },\n  'content-production':         { num: 3, kicker: 'Content',           kickerAr: 'محتوى' },\n  'social-media-management':    { num: 4, kicker: 'Social media',      kickerAr: 'سوشيال ميديا' },\n  'mobile-app-design':          { num: 5, kicker: 'Mobile apps',       kickerAr: 'تطبيقات' },\n  'brand-identity':             { num: 6, kicker: 'Brand identity',    kickerAr: 'هوية تجارية' },\n  'ecommerce-design':           { num: 7, kicker: 'E-commerce',        kickerAr: 'تجارة إلكترونية' },\n  'digital-marketing':          { num: 8, kicker: 'Digital marketing', kickerAr: 'تسويق إلكتروني' },\n};\nconst svc = SERVICES[d.service] || SERVICES['content-production'];\n\n// Dates. The site shows dates from isoDate (Saudi month names in Arabic); date and\n// dateAr are only a fallback, written with the same Saudi month names.\nconst now = $now;\nconst iso = now.toFormat('yyyy-MM-dd');\nconst enMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];\nconst arMonths = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];\nconst y = Number(iso.slice(0, 4)), mo = Number(iso.slice(5, 7)), day = Number(iso.slice(8, 10));\nconst toAr = (n) => String(n).replace(/[0-9]/g, (ch) => '٠١٢٣٤٥٦٧٨٩'[ch]);\nconst num = String(svc.num).padStart(2, '0');\n\n// Reading time (the site works it out again from the words shown; kept for old readers of the file).\nconst words = s => (String(s || '').match(/\\S+/g) || []).length;\nconst enMin = Math.max(1, Math.ceil(words(d.enBody) / 200));\nconst arMin = Math.max(1, Math.ceil(words(d.arBody) / 200));\nconst arRead = arMin === 1 ? 'دقيقة واحدة' : arMin === 2 ? 'دقيقتان' : toAr(arMin) + (arMin <= 10 ? ' دقائق' : ' دقيقة');\n\nconst frontmatter = {\n  title: d.enTitle || '',\n  titleAr: d.arTitle || '',\n  excerpt: d.enExcerpt || '',\n  excerptAr: d.arExcerpt || '',\n  description: d.enDescription || '',\n  descriptionAr: d.arDescription || '',\n  num,\n  numAr: toAr(num),\n  kicker: svc.kicker,\n  kickerAr: svc.kickerAr,\n  date: enMonths[mo - 1] + ' ' + day + ', ' + y,\n  dateAr: toAr(day) + ' ' + arMonths[mo - 1] + ' ' + toAr(y),\n  isoDate: iso,\n  readTime: enMin + ' min',\n  readTimeAr: arRead,\n  serviceNum: num,\n};\n\n// Article address: lower case words joined by hyphens, at most 60 characters,\n// cut on a whole word, never ending on a small word (\"...-for-the\"), and\n// apostrophes dropped (\"brand's\" -> \"brands\", not \"brand-s\").\nfunction slugify(text, max = 60) {\n  const full = String(text || '').toLowerCase()\n    .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')\n    .replace(/['\\u2019]/g, '')\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n  let cut = full;\n  if (full.length > max) {\n    const head = full.slice(0, max + 1);\n    const lastHyphen = head.lastIndexOf('-');\n    cut = lastHyphen > 0 ? head.slice(0, lastHyphen) : full.slice(0, max);\n  }\n  const DANGLING = new Set('a an and as at by for from in into of on or the to with you your vs that this while beyond'.split(' '));\n  const parts = cut.replace(/-+$/, '').split('-').filter(Boolean);\n  while (parts.length > 3 && DANGLING.has(parts[parts.length - 1])) parts.pop();\n  return parts.join('-');\n}\n// From the English title; if that address is taken, from the sheet topic.\n// If both are taken, the Quality Gate fails the post and the rewrite gets a new title.\nconst fromTitle = slugify(d.enTitle);\nconst fromTopic = slugify(d.topic);\nlet slug = fromTitle || fromTopic;\nif (existingSlugs.includes(slug) && fromTopic && !existingSlugs.includes(fromTopic)) slug = fromTopic;\n\nreturn [{ json: {\n  topic: d.topic,\n  rowNumber: d.rowNumber,\n  colA: d.colA,\n  colB: d.colB,\n  colC: d.colC,\n  todayDate: iso,\n  service: d.service,\n  num,\n  slug,\n  frontmatter,\n  enBody: d.enBody || '',\n  arBody: d.arBody || '',\n} }];\n"
       },
       "onError": "stopWorkflow"
     },
@@ -211,7 +211,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        1980,
+        3080,
         400
       ],
       "parameters": {
@@ -252,11 +252,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
+        3300,
         400
       ],
       "parameters": {
-        "jsCode": "const t = $('Assemble Blog File').first().json;\nconst row = {};\nrow[t.colA] = t.topic;\nrow[t.colB] = 'used';\nif (t.colC) row[t.colC] = t.todayDate;\nreturn [{ json: row }];\n"
+        "jsCode": "// Runs right after a successful push: column B = \"used\", column C = today.\nconst t = $('Quality Gate').first().json;\nconst row = {};\nrow[t.colA] = t.topic;\nrow[t.colB] = 'used';\nif (t.colC) row[t.colC] = t.todayDate;\nreturn [{ json: row }];\n"
       },
       "onError": "stopWorkflow"
     },
@@ -266,7 +266,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        2420,
+        3520,
         400
       ],
       "parameters": {
@@ -286,7 +286,7 @@
         "columns": {
           "mappingMode": "autoMapInputData",
           "matchingColumns": [
-            "={{ $('Assemble Blog File').first().json.colA }}"
+            "={{ $('Find First Pending Topic').first().json.colA }}"
           ],
           "value": {}
         },
@@ -311,7 +311,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2640,
+        3960,
         400
       ],
       "parameters": {
@@ -320,7 +320,7 @@
             {
               "id": "fb1",
               "name": "facebookMessage",
-              "value": "={{ '🚀 مقال جديد من Wady Cloud\\n\\n' + $('Clean Arabic Output').first().json.arTitle + '\\n\\n' + $('Clean Arabic Output').first().json.arExcerpt + '\\n\\n📖 اقرأ المقال: https://wady.cloud/ar/blog/' + $('Assemble Blog File').first().json.slug + '\\n\\n— — —\\n\\n🚀 New from Wady Cloud: ' + $('Clean English Output').first().json.enTitle + '\\n' + $('Clean English Output').first().json.enExcerpt + '\\n📖 Read: https://wady.cloud/en/blog/' + $('Assemble Blog File').first().json.slug + '\\n\\n#WadyCloud #السعودية #الرياض #تصميم_مواقع #تسويق_رقمي' }}",
+              "value": "={{ '🚀 مقال جديد من Wady Cloud\\n\\n' + $('Quality Gate').first().json.arTitle + '\\n\\n' + $('Quality Gate').first().json.arExcerpt + '\\n\\n📖 اقرأ المقال: https://www.wady.cloud/ar/blog/' + $('Quality Gate').first().json.slug + '\\n\\n🚀 New from Wady Cloud: ' + $('Quality Gate').first().json.enTitle + '\\n' + $('Quality Gate').first().json.enExcerpt + '\\n📖 Read: https://www.wady.cloud/en/blog/' + $('Quality Gate').first().json.slug + '\\n\\n#WadyCloud #السعودية #الرياض #تصميم_مواقع #تسويق_رقمي' }}",
               "type": "string"
             }
           ]
@@ -334,7 +334,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2860,
+        4180,
         400
       ],
       "parameters": {
@@ -371,7 +371,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3080,
+        4400,
         400
       ],
       "parameters": {
@@ -386,31 +386,31 @@
             {
               "id": "s2",
               "name": "topic",
-              "value": "={{ $('Assemble Blog File').first().json.topic }}",
+              "value": "={{ $('Quality Gate').first().json.topic }}",
               "type": "string"
             },
             {
               "id": "s3",
               "name": "service",
-              "value": "={{ $('Assemble Blog File').first().json.service }}",
+              "value": "={{ $('Quality Gate').first().json.service }}",
               "type": "string"
             },
             {
               "id": "s4",
               "name": "githubFileUrl",
-              "value": "={{ 'https://github.com/accezcloud-sketch/cloudvalley/blob/master/src/content/blog/' + $('Assemble Blog File').first().json.slug + '.md' }}",
+              "value": "={{ 'https://github.com/accezcloud-sketch/cloudvalley/blob/master/src/content/blog/' + $('Quality Gate').first().json.slug + '.md' }}",
               "type": "string"
             },
             {
               "id": "s5",
               "name": "liveUrlEn",
-              "value": "={{ 'https://wady.cloud/en/blog/' + $('Assemble Blog File').first().json.slug }}",
+              "value": "={{ 'https://www.wady.cloud/en/blog/' + $('Quality Gate').first().json.slug }}",
               "type": "string"
             },
             {
               "id": "s6",
               "name": "liveUrlAr",
-              "value": "={{ 'https://wady.cloud/ar/blog/' + $('Assemble Blog File').first().json.slug }}",
+              "value": "={{ 'https://www.wady.cloud/ar/blog/' + $('Quality Gate').first().json.slug }}",
               "type": "string"
             },
             {
@@ -418,11 +418,30 @@
               "name": "sheetUpdated",
               "value": "true",
               "type": "string"
+            },
+            {
+              "id": "s8",
+              "name": "writingAttempt",
+              "value": "={{ $('Quality Gate').first().json.attempt }}",
+              "type": "number"
+            },
+            {
+              "id": "s9",
+              "name": "autoFixes",
+              "value": "={{ ($('Quality Gate').first().json.autoFixes || []).join('; ') || 'none' }}",
+              "type": "string"
+            },
+            {
+              "id": "s10",
+              "name": "facebook",
+              "value": "={{ $('Post Blog to Facebook Page').first().json.error ? 'Facebook post FAILED: ' + JSON.stringify($('Post Blog to Facebook Page').first().json.error) : 'Facebook post published' }}",
+              "type": "string"
             }
           ]
         },
         "options": {}
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {},
@@ -488,9 +507,350 @@
     },
     {
       "parameters": {
-        "content": "## 1-3. Schedule & cadence gate\nThe trigger fires **every day** at 18:00 (Asia/Riyadh). The every-2-days cadence is enforced by **Skip Unless Due**, which reads the sheet's `Date Used` column.\n\n**Why it is built this way:** the Schedule Trigger's \"every 2 days\" option is not a calendar rule. n8n fires the cron daily and gates it with `recurrenceCheck()`, which stamps \"last fired = today\" the instant the trigger emits — before any node runs. A run that died downstream burned the slot, so the next attempt was 2 days later. That is what caused the 4-day and 6-day gaps in the blog.\n\nDeciding the cadence from the sheet means a failed run retries **tomorrow**.",
-        "height": 340,
-        "width": 620
+        "resource": "file",
+        "operation": "list",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "accezcloud-sketch"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cloudvalley"
+        },
+        "filePath": "src/content/blog"
+      },
+      "id": "list-posts",
+      "name": "List Existing Blog Posts",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        400
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "dZ6HBZBJmSDSNW9z",
+          "name": "GitHub account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the GitHub listing of src/content/blog into ONE item for the writing steps:\n// - existingSlugs: every article address that already exists (the new one must differ)\n// - isDuplicate / duplicateOf: the topic repeats an existing article or a topic\n//   already published from the sheet, so nothing is written and the run moves on.\n// - linkTargets / linkListEn / linkListAr: the pages an article may link to (see below).\n\n// ---------- PAGES AN ARTICLE MAY LINK TO ----------\n// The ONE list of site pages (without the /en or /ar in front) that articles may\n// link to, as in the site's tests/content.test.mjs. Every existing article\n// (/blog/<address>) is added automatically from the GitHub listing.\n// When the site gets a new page, add it here as one line, for example '/faq',.\n// The writing prompts and the Quality Gate both use this list (the Gate reads it\n// from this node's output), so this is the only place to change.\nconst STATIC_LINK_TARGETS = [\n  '/services',\n  '/services/website-design',\n  '/services/search-engine-optimization',\n  '/services/content-production',\n  '/services/social-media-management',\n  '/services/mobile-app-design',\n  '/services/brand-identity',\n  '/services/ecommerce-design',\n  '/services/digital-marketing',\n  '/pricing',\n  '/contact',\n  '/blog',\n  '/about',\n];\n\nconst topicData = $('Find First Pending Topic').first().json;\n\nconst files = $input.all()\n  .map(item => item.json || {})\n  .filter(f => typeof f.name === 'string' && f.name.endsWith('.md'));\n// null = the listing failed or came back empty: the duplicate check against\n// articles is skipped (the sheet check below still runs, and the Quality Gate\n// still refuses an address that exists only if the listing worked).\nconst existingSlugs = files.length > 0 ? files.map(f => f.name.replace(/\\.md$/, '')) : null;\n\n// Topics already published from this sheet (status \"used\").\nlet usedTopics = [];\ntry {\n  usedTopics = $('Read Wady Topics').all()\n    .map(i => i.json || {})\n    .filter(r => String(r[topicData.colB] == null ? '' : r[topicData.colB]).toLowerCase().trim() === 'used')\n    .map(r => String(r[topicData.colA] || '').trim())\n    .filter(t => t && t !== topicData.topic.trim());\n} catch (e) { /* sheet rows unavailable: article check only */ }\n\n// ---------- Words of a title, topic or slug, normalised ----------\n// Filler and words almost every post on this site shares are ignored, so two\n// posts only match on the words that carry the subject.\nconst STOP = new Set(('a an and are as at be by can do does for from how in into is it its of on or that the their this to what when where which who why with without your you yours vs versus '\n  + 'should need needs between while more less make makes get getting guide tips ways best practices complete ultimate simple step steps '\n  + 'smart secret secrets real really right now new top key essential power powerful boost grow growth win winning unlock '\n  + 'business businesses company companies brand s saudi arabia ksa gulf gcc riyadh jeddah 2024 2025 2026 2027 '\n  + 'cloud valley wady online digital').split(' '));\n// Light stemming so \"choose\" matches \"choosing\" and \"optimization\" matches \"optimize\".\nconst stem = w => w.replace(/ies$/, 'y')\n  .replace(/(?<=\\w{3})(?:ization|isation|izing|ising|ized|ised|izes|ises|ize|ise)$/, '')\n  .replace(/(?<=\\w{3})(?<!s)s$/, '')\n  .replace(/(?<=\\w{4})ing$/, '')\n  .replace(/(?<=\\w{4})ation$/, '')\n  .replace(/(?<=\\w{3})e$/, '');\nconst words = text => String(text).toLowerCase()\n  .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/['\\u2019]/g, '')\n  .split(/[^a-z0-9]+/)\n  .filter(w => w.length > 2 && !STOP.has(w))\n  .map(stem);\n\nconst topicWords = new Set(words(topicData.topic));\nfunction overlap(label, text) {\n  const own = new Set(words(text));\n  const shared = [...own].filter(w => topicWords.has(w)).length;\n  const union = new Set([...own, ...topicWords]).size;\n  // The existing article is broader and the topic adds subject words of its own\n  // (\"mobile app design\" -> \"designing a mobile app onboarding flow\", \"social media\n  // management\" -> \"... for restaurants\"): a narrower new article, not a repeat.\n  // One extra word is enough against a short (general) article, two otherwise.\n  const narrower = own.size > 0 && shared === own.size && topicWords.size - shared >= (own.size <= 3 ? 1 : 2);\n  return { label, shared, narrower, jaccard: union ? shared / union : 0, smaller: Math.min(own.size, topicWords.size) };\n}\n// Near duplicate (same thresholds as the Accez workflow): 3 or more shared subject\n// words with an overlap of 0.6 or more, or every subject word of the shorter one\n// shared (3 or more words, or 2 words with an overlap of 0.5 or more), unless the\n// topic is a clearly narrower subject than the existing article.\nconst isNear = o => !o.narrower && ((o.shared >= 3 && (o.jaccard >= 0.6 || o.shared === o.smaller))\n  || (o.shared >= 2 && o.shared === o.smaller && o.jaccard >= 0.5));\n\nconst candidates = [\n  ...(existingSlugs || []).map(s => overlap('article ' + s, s.replace(/-/g, ' '))),\n  ...usedTopics.map(t => overlap('sheet topic \"' + t.slice(0, 80) + '\"', t))\n];\nconst best = topicWords.size === 0 ? null : candidates.filter(isNear)\n  .sort((a, b) => b.jaccard - a.jaccard || b.shared - a.shared)[0] || null;\n\n// Link targets: the static pages plus every existing article. If the GitHub\n// listing failed, only the static pages (an article address cannot be checked).\nconst linkTargets = [...new Set([\n  ...STATIC_LINK_TARGETS,\n  ...(existingSlugs || []).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)).map(s => '/blog/' + s)\n])];\nconst linkList = lang => linkTargets.map(t => '/' + lang + t).join('\\n');\n\nreturn [{\n  json: {\n    topic: topicData.topic,\n    existingSlugs,\n    linkTargets,\n    linkListEn: linkList('en'),\n    linkListAr: linkList('ar'),\n    isDuplicate: best !== null,\n    duplicateOf: best ? best.label : null,\n    duplicateReason: best ? best.shared + ' shared words (overlap ' + Math.round(best.jaccard * 100) + '%)' : '',\n    retryFeedback: ''\n  }\n}];\n"
+      },
+      "id": "collect-posts",
+      "name": "Collect Existing Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-duplicate",
+              "leftValue": "={{ $json.isDuplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-duplicate",
+      "name": "If Duplicate Topic",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The topic repeats an existing article or an already published topic: nothing\n// is written. The status column gets \"duplicate: <what it repeats>\" so the row is\n// not picked again, and the run goes back to the sheet for the next pending topic.\n// Reword the topic and set it back to \"pending\" to write it anyway.\nconst plan = $('Collect Existing Posts').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = ('duplicate: ' + plan.duplicateOf + ' (' + plan.duplicateReason + ')').slice(0, 1000);\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
+      },
+      "id": "prepare-duplicate",
+      "name": "Prepare Duplicate Sheet Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        1180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1IZ-LSfKT4MjBZUckoG0APRN6l_yxyj3CRDWrKziMVkg"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "842714749",
+          "cachedResultName": "Topics",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IZ-LSfKT4MjBZUckoG0APRN6l_yxyj3CRDWrKziMVkg/edit#gid=842714749"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "={{ $('Find First Pending Topic').first().json.colA }}"
+          ],
+          "value": {}
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "mark-duplicate",
+      "name": "Mark Topic as Duplicate in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1540,
+        1180
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "aPlOnNF1lEPwYkVQ",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// QUALITY GATE: fixes what code can fix safely, writes the final markdown file,\n// then checks it against the website's rules before anything is pushed.\n// Every failed check is listed in `qualityIssues`. If there is any, nothing is\n// pushed: \"Decide Retry\" has Gemini rewrite the post with these problems\n// (3 attempts in total), then marks the topic \"skipped\" and moves on to the\n// next pending topic. Nobody has to approve anything.\n//\n// The site rules come from the cloudvalley repo: src/lib/blog-data.ts (the\n// renderer supports only \"## \" headings, \"- \" bullets, \"> \" quotes and plain\n// paragraphs; \"> question\" followed by plain answer lines is a FAQ item),\n// tests/content.test.mjs, SEO-GEO.md and the owner's decisions (no long dashes,\n// Saudi month names, descriptions of 160 characters or fewer, no unsourced\n// statistics, one FAQ heading per language).\n//\n// Internal links: up to LINKS_MAX well-formed [text](/en/...) or [text](/ar/...)\n// links per language are kept when they point to a page in the list of link\n// targets. That list is ONE array, STATIC_LINK_TARGETS, at the top of the\n// \"Collect Existing Posts\" node (plus every existing article from the GitHub\n// listing); this node reads it from there, so a new site page is added there only.\n// Every other link becomes plain text: external, unknown page, other language,\n// the article itself, in a heading, FAQ question or summary block, broken, or\n// beyond the limit. Images are always removed.\n//\n// The limits below are the only knobs.\nconst DESCRIPTION_MAX = 160;   // tests/content.test.mjs (counted in characters, not bytes)\nconst DESCRIPTION_MIN = 70;\nconst TITLE_MAX = 100;\nconst MIN_WORDS_EN = 500;      // the brief asks for 700 to 950\nconst MIN_WORDS_AR = 400;\nconst SUMMARY_MIN_WORDS = 25;  // the brief asks for 60 to 90\nconst FAQ_KEEP = 3;            // the brief asks for exactly 3; extra questions are dropped\nconst FAQ_MIN = 2;             // fewer than this fails the post\nconst REMOVE_PRICE_FIGURES = false; // true: also remove sentences with SAR amounts\nconst LINKS_MAX = 3;           // internal links kept per language; the brief asks for 2 to 3\n\nconst data = $input.first().json;\nconst plan = $('Collect Existing Posts').first().json;\nconst existingSlugs = plan.existingSlugs; // null if the GitHub listing failed\n// Pages a link may point to, without /en or /ar (see \"Collect Existing Posts\").\nconst LINK_TARGETS = Array.isArray(plan.linkTargets) ? plan.linkTargets : [];\nconst slug = String(data.slug || '');\nconst fm = { ...(data.frontmatter || {}) };\nconst issues = [];\nconst fail = msg => { if (!issues.includes(msg)) issues.push(msg); };\nconst autoFixes = [];\nconst fixed = label => { if (!autoFixes.includes(label)) autoFixes.push(label); };\n\nconst FAQ_EN = '## Frequently Asked Questions';\nconst FAQ_AR = '## الأسئلة الشائعة';\nconst AR_LETTER = /[\\u0600-\\u06FF]/;\nconst arCount = s => (String(s).match(/[\\u0600-\\u06FF]/g) || []).length;\nconst latinCount = s => (String(s).match(/[A-Za-z]/g) || []).length;\nconst chars = s => [...String(s || '')].length;\nconst words = s => (String(s || '').match(/\\S+/g) || []).length;\nconst sentencesOf = s => String(s).split(/(?<=[.!?؟])\\s+/);\nconst SMALL_END = /\\s+(?:a|an|and|as|at|by|for|from|in|into|of|on|or|the|to|with|vs|your|their|this|that|و|في|من|على|إلى|عن|مع|هذا|هذه|التي|الذي|ذلك)$/i;\nconst cutWords = (s, max) => {\n  const str = String(s);\n  let out = [...str].slice(0, max + 1).join('');\n  const sp = out.lastIndexOf(' ');\n  out = sp > 0 ? out.slice(0, sp) : [...str].slice(0, max).join('');\n  for (let i = 0; i < 3; i++) out = out.replace(/[\\s,،:;؛.\\-]+$/, '').replace(SMALL_END, '');\n  return out.trim();\n};\n\n// ---------- Patterns shared by the fixes and the checks ----------\n// Links, exactly as the site reads them (src/lib/article-markdown.ts).\nconst LINK_RE = /\\[([^[\\]\\n]+)\\]\\(([^()\\s]+)\\)/g;\nconst INTERNAL_HREF = /^\\/(ar|en)(\\/[a-z0-9-]+)*$/;\nconst unlink = s => String(s).replace(LINK_RE, (m, anchor) => anchor.trim());\nconst STUDY = /\\b(?:a|one|another|recent|new)\\s+(?:recent\\s+|new\\s+)?(?:study|survey|report)\\b|\\bstudies\\s+(?:show|suggest|find|found|indicate)|\\bresearch\\s+(?:shows|suggests|finds|found|indicates)\\b|\\baccording\\s+to\\s+(?:a|recent|industry|the\\s+latest)\\s+(?:study|survey|research|report|data)|\\bdata\\s+(?:shows|suggests)\\b|\\bstatistics\\s+show\\b|(?:أظهرت|تشير|وجدت|كشفت|تؤكد)\\s+(?:دراسة|الدراسات|دراسات|الأبحاث|أبحاث|استطلاع|الإحصاءات|إحصاءات|البيانات)|وفق(?:ًا|ا)\\s+ل(?:دراسة|استطلاع|بحث|تقرير|إحصاءات)|دراسة\\s+حديثة|استطلاع\\s+حديث/i;\n// The official Saudi VAT rate (15%) is a fact, not a statistic.\nconst OFFICIAL_RATE = /(?:15|١٥)\\s?(?:%|٪)[^.\\n]{0,40}(?:VAT|value[\\s-]added\\s+tax|ضريبة\\s+القيمة\\s+المضافة)|(?:VAT|value[\\s-]added\\s+tax|ضريبة\\s+القيمة\\s+المضافة)[^.\\n]{0,60}(?:15|١٥)\\s?(?:%|٪)/gi;\nconst PERCENT = /[\\d٠-٩]\\s?(?:%|٪)|(?:%|٪)\\s?[\\d٠-٩]|\\bper\\s?cent\\b|\\bpercent\\b|بالمائة|بالمئة|في المائة|في المئة/i;\nconst MULTIPLIER = /\\b\\d+(?:\\.\\d+)?x\\s+(?:more|higher|faster|better|the)\\b|\\b\\d+\\s+times\\s+(?:more|higher|faster|better|as\\s+likely|likelier)\\b|\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine)\\s+(?:out\\s+of|in)\\s+(?:every\\s+)?(?:\\d+|ten|five|four|three)\\b(?!\\s+(?:days?|weeks?|months?|minutes?|hours?|steps?))|\\b\\d[\\d,.]*\\s*(?:million|billion)\\b|[\\d٠-٩][\\d٠-٩,.]*\\s*(?:مليون|مليار)|(?:\\d+|[٠-٩]+)\\s+من\\s+(?:كل\\s+)?(?:\\d+|[٠-٩]+)\\s+(?:أشخاص|مستخدمين|عملاء|متسوقين|مستهلكين|شركات)/i;\nconst PRICE = /\\b(?:SAR|SR|USD|\\$)\\s?\\d[\\d,.]*|\\d[\\d,.]*\\s?(?:SAR|riyals?)\\b|[\\d٠-٩][\\d٠-٩,.]*\\s*(?:ريال|ر\\.س)/i;\nconst BRAND = /cloud\\s*valley|wady|وادي\\s*السحاب/i;\n// A discount in an example offer (\"15% off\", \"خصم 15%\") is not a statistic.\nconst OFFER = /\\b(?:save|get|enjoy|offer(?:ing)?|discount\\w*)\\s+(?:of\\s+|up\\s+to\\s+)?[\\d٠-٩]+\\s?(?:%|٪)|[\\d٠-٩]+\\s?(?:%|٪)\\s+(?:off|discount)\\b|(?:خصم|خصمًا|وفر|وفّر|توفير)\\s+(?:بنسبة\\s+)?[\\d٠-٩]+\\s?(?:%|٪)/gi;\nconst statBad = s => {\n  const t = String(s).replace(OFFICIAL_RATE, '').replace(OFFER, '');\n  return STUDY.test(t) || PERCENT.test(t) || MULTIPLIER.test(t) || (REMOVE_PRICE_FIGURES && PRICE.test(t));\n};\n// Cloud Valley's own figures, timelines or results are never stated (unverified claims).\nconst brandClaimBad = s => BRAND.test(s) && /[\\d٠-٩]/.test(s);\nconst TEMPLATE_HEADING = /\\bdo(?:es)?\\s+(?:things\\s+)?differently\\b|\\bwhat\\s+(?:actually\\s+)?breaks\\b|\\bdeep\\s+dive\\b|\\bnavigating\\b[^:\\n]*\\blandscape\\b|(?:يفعل|تفعل|يفعله|تفعله|يفعلون)[^\\n]{0,40}بشكل\\s+مختلف|الغوص\\s+العميق|التنقل\\s+في\\s+(?:ال)?مشهد/i;\nconst GENERIC_HEADING = /^(?:introduction|overview|conclusion|in\\s+conclusion|final\\s+thoughts|summary|wrapping\\s+up|the\\s+bottom\\s+line|مقدمة|المقدمة|نظرة\\s+عامة|الخلاصة|خلاصة|الخاتمة|خاتمة|ملخص|الملخص|أفكار\\s+ختامية|في\\s+الختام)$/i;\nconst LEVANTINE_MONTHS = [\n  ['كانون الثاني', 'يناير'], ['كانون الأول', 'ديسمبر'], ['تشرين الأول', 'أكتوبر'], ['تشرين الثاني', 'نوفمبر'],\n  ['شباط', 'فبراير'], ['آذار', 'مارس'], ['نيسان', 'أبريل'], ['أيار', 'مايو'], ['حزيران', 'يونيو'],\n  ['تموز', 'يوليو'], ['آب', 'أغسطس'], ['أيلول', 'سبتمبر']\n];\nconst monthRe = name => new RegExp('(?<![\\\\u0600-\\\\u06FF])' + name.replace(/ /g, '\\\\s+') + '(?![\\\\u0600-\\\\u06FF])', 'g');\nfunction saudiMonths(text) {\n  let t = String(text);\n  for (const [old, sa] of LEVANTINE_MONTHS) {\n    const t2 = t.replace(monthRe(old), sa);\n    if (t2 !== t) { fixed('used Saudi month names in Arabic'); t = t2; }\n  }\n  return t;\n}\n\n// ---------- Dashes: the site uses no long dashes anywhere ----------\nconst tidy = s => s\n  .replace(/[ \\t]+([,،.;؛:!?؟])/g, '$1')\n  .replace(/([,،:])[ \\t]*([,،.;؛:!?؟])/g, '$2')\n  .replace(/[ \\t]{2,}/g, ' ');\nconst HAS_DASH = s => /[—–]|--|\\S[ \\t]+-[ \\t]+\\S/.test(s);\nfunction fixDashes(text, arabic, mode) {\n  // mode: 'title' (first dash becomes a colon), 'bullet' (a short lead-in before the\n  // first dash becomes \"Term: ...\"), or 'prose' (commas).\n  const comma = arabic ? '، ' : ', ';\n  let t = String(text)\n    .replace(/([\\d٠-٩])[ \\t]*(?:[–—]|--)[ \\t]*([\\d٠-٩])/g, '$1' + (arabic ? ' إلى ' : ' to ') + '$2')\n    .replace(/[ \\t]*--[ \\t]*/g, ' — ')\n    .replace(/(\\S)[ \\t]+-[ \\t]+(?=\\S)/g, '$1 — ');\n  let first = true;\n  t = t.replace(/[ \\t]*[—–][ \\t]*/g, (m, offset) => {\n    let sep = comma;\n    if (first && mode === 'title' && !/:/.test(text)) sep = ': ';\n    if (first && mode === 'bullet' && words(t.slice(0, offset)) <= 6 && !/:/.test(t.slice(0, offset))) sep = ': ';\n    first = false;\n    return sep;\n  });\n  return tidy(t).replace(/^[,،:]\\s*/, '').replace(/[,،:]\\s*$/, '').trim();\n}\n\n// ---------- Template headings get a plain descriptive form ----------\nfunction fixTemplateHeading(text, arabic) {\n  let t = text;\n  if (!arabic) {\n    t = t.replace(/\\bnavigating\\s+(?:the\\s+)?(?:new|changing|evolving|shifting)?\\s*landscape\\s+of\\s+([^:]+)/i, (m, what) => what.trim().replace(/^\\w/, ch => ch.toUpperCase()) + ' Today');\n    t = t.replace(/\\bnavigating\\s+(?:the\\s+)?(.*?)\\s*landscape\\b[^:]*?(?=:|$)/i, (m, mid) => {\n      const topic = mid.replace(/\\b(?:saudi\\s+arabia'?s|saudi\\s+arabian|saudi|the\\s+kingdom'?s|kingdom'?s|ksa'?s?|gulf|gcc)\\b/gi, ' ')\n        .replace(/^\\s*(?:a|an|the)\\s+/i, '').replace(/\\b(?:dynamic|evolving|unique|changing|new|complex|shifting|modern|digital)\\b/gi, ' ')\n        .replace(/\\bmarket\\b/gi, ' ').replace(/\\s+/g, ' ').trim();\n      const saudiAlready = /saudi|kingdom|gulf|gcc/i.test(text.replace(m, ''));\n      const where = saudiAlready ? '' : ' in Saudi Arabia';\n      if (!topic) return saudiAlready ? 'How the Market Works' : 'The Market in Saudi Arabia';\n      return 'The ' + topic.replace(/^\\w/, ch => ch.toUpperCase()) + ' Market' + where;\n    });\n    t = t.replace(/\\bwhat\\s+(?:actually\\s+)?breaks\\b/i, 'What Goes Wrong');\n    t = t.replace(/\\bwhat\\s+(.+?)\\s+do(?:es)?\\s+(?:things\\s+)?differently\\b/i, (m, who) => 'How ' + who + ' Work');\n    t = t.replace(/\\b(?:a\\s+)?deep\\s+dive\\s+(?:into|on)\\s+/i, 'Understanding ');\n    t = t.replace(/\\b(?:a\\s+)?deep\\s+dive\\b:?\\s*/i, '');\n  } else {\n    t = t.replace(/(?:ما\\s+)?(?:الذي\\s+)?(?:يفعله|تفعله|يفعل|تفعل|يفعلون)\\s+(.+?)\\s+بشكل\\s+مختلف/, (m, who) => 'ممارسات ' + who.replace(/^ذوو(?=\\s|$)/, 'ذوي'));\n    t = t.replace(/الغوص\\s+العميق\\s+(?:في|داخل)\\s+/, 'فهم ');\n    t = t.replace(/الغوص\\s+العميق:?\\s*/, '');\n    t = t.replace(/التنقل\\s+في\\s+المشهد/, 'السوق').replace(/التنقل\\s+في\\s+مشهد/, 'سوق');\n  }\n  return t.replace(/[ \\t]{2,}/g, ' ').replace(/^[\\s:،]+|[\\s:،]+$/g, '').trim();\n}\n\n// ---------- Tables become bullets (the renderer has no tables) ----------\nfunction tablesToBullets(md) {\n  const lines = md.split('\\n');\n  const out = [];\n  for (let i = 0; i < lines.length; i++) {\n    if (!/^\\s*\\|.*\\|\\s*$/.test(lines[i])) { out.push(lines[i]); continue; }\n    fixed('turned a table into bullets');\n    const cells = l => l.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim());\n    const isSep = l => /^\\s*\\|?[\\s:|-]+\\|?\\s*$/.test(l) && /-/.test(l);\n    // A header row followed by a separator row is dropped.\n    if (i + 1 < lines.length && isSep(lines[i + 1])) { i++; continue; }\n    if (isSep(lines[i])) continue;\n    const c = cells(lines[i]).filter(Boolean);\n    if (c.length) out.push('- ' + (c.length > 1 ? c[0] + ': ' + c.slice(1).join(', ') : c[0]));\n  }\n  return out.join('\\n');\n}\n\n// ---------- The FAQ section: \"> question\" then the answer on the next line ----------\nfunction fixFaq(md, arabic) {\n  const H = arabic ? FAQ_AR : FAQ_EN;\n  const lines = md.split('\\n');\n  const starts = lines.map((l, i) => (l.trim() === H ? i : -1)).filter(i => i >= 0);\n  if (!starts.length) return md;\n  if (starts.length > 1) { for (const i of starts.slice(1)) lines[i] = ''; fixed('removed a repeated FAQ heading'); }\n  const start = starts[0];\n  let end = lines.length;\n  for (let i = start + 1; i < lines.length; i++) {\n    if (/^##[ \\t]/.test(lines[i])) { end = i; break; }\n  }\n  const blocks = lines.slice(start + 1, end).join('\\n').split(/\\n[ \\t]*\\n/).map(b => b.split('\\n').filter(l => l.trim())).filter(b => b.length);\n  const isQuestionLine = l => /^\\s*>/.test(l) || /^\\s*#{3,6}[ \\t]+\\S/.test(l) || /^\\s*(?:Q|س)\\s*[:.)]\\s*\\S/i.test(l)\n    || (/[?؟]\\s*$/.test(l) && chars(l) <= 220);\n  const cleanQ = l => l.replace(/^\\s*(?:>\\s*)+/, '').replace(/^\\s*#{2,6}[ \\t]+/, '').replace(/^\\s*(?:Q|س)\\s*[:.)]\\s*/i, '')\n    .replace(/^\\s*(?:[-*]|\\d+[.)])\\s+/, '').replace(/[*_]/g, '').trim();\n  const cleanA = l => l.replace(/^\\s*(?:>\\s*)+/, '').replace(/^\\s*(?:A|ج)\\s*[:.)]\\s*/i, '').replace(/^\\s*[-*]\\s+/, '').trim();\n  const entries = []; // in the original order: {qa: {q, a}} or {other: text}\n  let pending = null;\n  const closePending = () => { if (pending && !pending.a) fixed('removed a FAQ question without an answer'); pending = null; };\n  for (const b of blocks) {\n    if (isQuestionLine(b[0])) {\n      closePending();\n      let qLines = [b[0]];\n      let rest = b.slice(1);\n      if (/^\\s*>/.test(b[0])) {\n        // A question may run over several \"> \" lines; when the answer is quoted too,\n        // the question ends at the first line ending with a question mark.\n        const quoted = b.findIndex(l => !/^\\s*>/.test(l));\n        const qEnd = quoted === -1 ? b.length : quoted;\n        const mark = b.slice(0, qEnd).findIndex(l => /[?؟]\\s*$/.test(l));\n        const cut = quoted === -1 ? (mark === -1 ? 1 : mark + 1) : (mark === -1 ? qEnd : mark + 1);\n        qLines = b.slice(0, cut);\n        rest = b.slice(cut);\n        if (quoted === -1 && rest.length) fixed('took the FAQ answer out of the quote');\n      }\n      const q = qLines.map(cleanQ).join(' ').replace(/\\s+/g, ' ').trim();\n      const a = rest.map(cleanA).join(' ').replace(/\\s+/g, ' ').trim();\n      if (!q) continue;\n      pending = { q, a };\n      entries.push({ qa: pending });\n      if (a) pending = null;\n      continue;\n    }\n    if (pending && !pending.a) {\n      pending.a = b.map(cleanA).join(' ').replace(/\\s+/g, ' ').trim();\n      pending = null;\n      fixed('joined a FAQ answer to its question');\n      continue;\n    }\n    entries.push({ other: b.join('\\n') });\n  }\n  closePending();\n  const seen = new Set();\n  let kept = 0;\n  const parts = [];\n  for (const e of entries) {\n    if (e.other !== undefined) { parts.push(e.other); continue; }\n    if (!e.qa.a) continue;\n    const key = e.qa.q.toLowerCase();\n    if (seen.has(key)) { fixed('removed a repeated FAQ question'); continue; }\n    seen.add(key);\n    if (kept >= FAQ_KEEP) { fixed('kept the first ' + FAQ_KEEP + ' FAQ questions'); continue; }\n    kept++;\n    parts.push('> ' + e.qa.q + '\\n' + e.qa.a);\n  }\n  const section = [H, ...parts].join('\\n\\n');\n  return [lines.slice(0, start).join('\\n'), section, lines.slice(end).join('\\n')].filter(x => x.trim()).join('\\n\\n');\n}\n\n// After sentences were removed: a FAQ question left without its answer goes too.\nfunction pruneFaq(md, arabic) {\n  const H = arabic ? FAQ_AR : FAQ_EN;\n  let inFaq = false;\n  return md.split(/\\n[ \\t]*\\n/).filter(block => {\n    const first = block.split('\\n')[0];\n    if (/^##[ \\t]/.test(first)) { inFaq = first.trim() === H; return true; }\n    if (inFaq && block.split('\\n').every(l => /^\\s*>/.test(l))) { fixed('removed a FAQ question whose answer was removed'); return false; }\n    return true;\n  }).join('\\n\\n');\n}\n\n// Removes each sentence for which bad() is true; a bullet is removed whole.\n// Headings are never touched here.\nfunction dropSentences(md, bad, label) {\n  const out = [];\n  for (const block of md.split(/\\n[ \\t]*\\n/)) {\n    const kept = [];\n    for (const line of block.split('\\n')) {\n      if (/^#{1,6}[ \\t]/.test(line)) { kept.push(line); continue; }\n      if (/^\\s*-\\s+/.test(line)) { if (bad(unlink(line))) { fixed(label); continue; } kept.push(line); continue; }\n      const q = line.match(/^(\\s*>\\s?)?([\\s\\S]*)$/);\n      const prefix = q[1] || '';\n      const text = q[2];\n      if (!text.trim()) { kept.push(line); continue; }\n      const keep = sentencesOf(text).filter(s => {\n        const isBad = !!s.trim() && bad(unlink(s));\n        if (isBad) fixed(label);\n        return !isBad;\n      });\n      if (keep.join('').trim()) kept.push(prefix + keep.join(' '));\n    }\n    out.push(kept.join('\\n'));\n  }\n  return out.filter(b => b.trim()).join('\\n\\n');\n}\n\n// Headings and lines in the wrong language are removed.\nfunction fixLanguage(md, arabic) {\n  const lines = md.split('\\n');\n  const out = [];\n  let dropUntilHeading = false;\n  for (const line of lines) {\n    if (/^##[ \\t]/.test(line)) {\n      dropUntilHeading = false;\n      const wrong = arabic ? arCount(line) === 0 && latinCount(line) > 0 : arCount(line) > 0 && arCount(line) >= latinCount(line);\n      if (wrong) { fixed('removed a section in the wrong language'); dropUntilHeading = true; continue; }\n      out.push(line);\n      continue;\n    }\n    if (dropUntilHeading) continue;\n    if (!arabic && arCount(line) >= 15 && arCount(line) > latinCount(line)) { fixed('removed Arabic text from the English half'); continue; }\n    if (arabic && arCount(line) === 0 && (line.match(/[A-Za-z]{2,}/g) || []).length >= 6) { fixed('removed English text from the Arabic half'); continue; }\n    out.push(line);\n  }\n  return out.join('\\n');\n}\n\n// The renderer splits on blank lines and looks only at how a block starts, so:\n// headings stand alone, bullets and quotes start their own block, and outside the\n// FAQ a quote is never glued to the next paragraph (that would turn it into a FAQ item).\nfunction fixSpacing(md, arabic) {\n  const H = arabic ? FAQ_AR : FAQ_EN;\n  const kind = l => (!l.trim() ? 'blank' : /^##[ \\t]/.test(l) ? 'head' : /^\\s*-\\s/.test(l) ? 'bullet' : /^\\s*>/.test(l) ? 'quote' : 'text');\n  const lines = md.split('\\n');\n  const out = [];\n  let inFaq = false;\n  let changed = false;\n  for (let i = 0; i < lines.length; i++) {\n    const l = lines[i];\n    const k = kind(l);\n    const prev = out.length ? kind(out[out.length - 1]) : 'blank';\n    if (k === 'head') inFaq = l.trim() === H;\n    let needBlank = false;\n    if (prev !== 'blank' && k !== 'blank') {\n      if (k === 'head' || prev === 'head') needBlank = true;\n      else if (k === 'bullet' && prev !== 'bullet') needBlank = true;\n      else if (prev === 'bullet' && k !== 'bullet') needBlank = true;\n      else if (k === 'quote' && prev !== 'quote') needBlank = true;\n      else if (prev === 'quote' && k === 'text' && !inFaq) needBlank = true;\n    }\n    if (needBlank) { out.push(''); changed = true; }\n    out.push(l);\n  }\n  if (changed) fixed('separated headings, lists and quotes with blank lines');\n  return out.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\n\n// \"> \" is kept only for the summary block (the first block) and FAQ questions;\n// any other quote becomes a plain paragraph.\nfunction unquoteStray(md, arabic) {\n  const H = arabic ? FAQ_AR : FAQ_EN;\n  let inFaq = false;\n  return md.split(/\\n[ \\t]*\\n/).map((block, i) => {\n    const first = block.split('\\n')[0];\n    if (/^##[ \\t]/.test(first)) { inFaq = first.trim() === H; return block; }\n    if (i === 0 || inFaq || !/^>/.test(first)) return block;\n    fixed('turned a stray quote into a paragraph');\n    return block.split('\\n').map(l => l.replace(/^>\\s?/, '')).join(' ').replace(/\\s+/g, ' ').trim();\n  }).join('\\n\\n');\n}\n\nfunction fixHalf(md, arabic) {\n  let s = String(md || '').replace(/\\r\\n/g, '\\n').replace(/\\t/g, '  ').replace(/\\u00a0/g, ' ');\n  // Code, leaked header lines, separators, HTML.\n  s = s.replace(/^[ \\t]*(```|~~~)[^\\n]*\\n[\\s\\S]*?^[ \\t]*\\1[ \\t]*$/gm, () => { fixed('removed a code block'); return ''; });\n  s = s.replace(/^[ \\t]*(?:```|~~~).*$/gm, () => { fixed('removed a code fence'); return ''; });\n  s = s.replace(/^\\**(?:SERVICE|TITLE|EXCERPT|DESCRIPTION|READTIME)\\**[ \\t]*:.*$/gm, () => { fixed('removed header lines from the text'); return ''; });\n  s = s.replace(/^[ \\t]*(?:[-=]{2,}[ \\t]*BODY[ \\t]*[-=]*|([=\\-*_])(?:[ \\t]*\\1){2,})[ \\t]*$/gim, () => { fixed('removed separator lines (===, ---)'); return ''; });\n  s = s.replace(/<!--[\\s\\S]*?-->/g, () => { fixed('removed an HTML comment'); return ''; });\n  s = s.replace(/<\\/?[a-zA-Z][^>\\n]*>/g, () => { fixed('removed raw HTML tags'); return ''; });\n  // The article pasted twice: cut at the second copy of its opening line.\n  {\n    const ls = s.split('\\n');\n    const first = ls.findIndex(l => l.trim().length >= 25);\n    if (first !== -1) {\n      const again = ls.findIndex((l, i) => i > first && l.trim() === ls[first].trim());\n      if (again !== -1) { s = ls.slice(0, again).join('\\n'); fixed('removed a second copy of the article'); }\n    }\n  }\n  s = tablesToBullets(s);\n  // Inline markup the renderer would print as literal characters.\n  s = s.replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, () => { fixed('removed an image'); return ''; });\n  s = s.replace(/\\*\\*([^*\\n]+?)\\*\\*/g, (m, t) => { fixed('removed bold'); return t; });\n  s = s.replace(/__([^_\\n]+?)__/g, (m, t) => { fixed('removed bold'); return t; });\n  s = s.replace(/(^|[^*\\w])\\*(?![\\s*])([^*\\n]+?)(?<!\\s)\\*(?!\\*)/gm, (m, a, t) => { fixed('removed italics'); return a + t; });\n  s = s.replace(/(^|[\\s(])_(?![\\s_])([^_\\n]+?)(?<!\\s)_(?=[\\s).,:;!?،؛؟]|$)/gm, (m, a, t) => { fixed('removed italics'); return a + t; });\n  s = s.replace(/~~([^~\\n]+)~~/g, '$1').replace(/\\*\\*/g, '');\n  s = s.replace(/`([^`\\n]+)`/g, (m, t) => { fixed('removed code formatting'); return t; }).replace(/`/g, '');\n  // Heading names. The FAQ heading must be exact, once per language.\n  if (!arabic) {\n    s = s.replace(/^#{1,6}[ \\t]*(?:FAQs?|Frequently[ \\t]+Asked[ \\t]+Questions?|Common[ \\t]+Questions|Questions[ \\t]+and[ \\t]+Answers)(?:[ \\t]+(?:about|on)[ \\t]+[^\\n]{0,60})?[ \\t]*[:.]?[ \\t]*$/gim,\n      m => { if (m !== FAQ_EN) fixed('named the FAQ heading exactly'); return FAQ_EN; });\n  } else {\n    s = s.replace(/^#{1,6}[ \\t]*(?:(?:ال)?أسئلة[ \\t]+(?:ال)?(?:شائعة|متكررة|متداولة)|أسئلة[ \\t]+وأجوبة|الأسئلة[ \\t]+والأجوبة)(?:[ \\t]+[^\\n]{0,60})?[ \\t]*[:.؟]?[ \\t]*$/gm,\n      m => { if (m !== FAQ_AR) fixed('named the Arabic FAQ heading exactly'); return FAQ_AR; });\n  }\n  // A single \"#\" title at the top repeats the title: removed. Any other \"#\" is a section.\n  {\n    const ls = s.split('\\n');\n    const firstText = ls.findIndex(l => l.trim());\n    s = ls.map((l, i) => {\n      if (!/^#[ \\t]+\\S/.test(l)) return l;\n      fixed('fixed a \"#\" heading');\n      return i === firstText ? null : l.replace(/^#[ \\t]+/, '## ');\n    }).filter(l => l !== null).join('\\n');\n  }\n  s = fixFaq(s, arabic);\n  s = s.replace(/^[ \\t]*#{3,6}[ \\t]+/gm, () => { fixed('turned ### headings into ## headings'); return '## '; });\n  s = s.replace(/^[ \\t]*##(?=[^#\\s])/gm, '## ');\n  // Lists: numbered lists, \"*\", \"+\" and \"•\" bullets, indents -> \"- \".\n  s = s.replace(/^[ \\t]*(?:\\d+[.)]|[*+•▪●])[ \\t]+/gm, () => { fixed('turned numbered or starred lists into \"- \" bullets'); return '- '; });\n  s = s.replace(/^[ \\t]+-[ \\t]+/gm, '- ').replace(/^-[ \\t]{2,}/gm, '- ');\n  // Quotes: \">>\" and \">text\" become \"> text\"; attribution lines (\"> - Sarah, founder\") go.\n  s = s.replace(/^[ \\t]*>(?:[ \\t]*>)+[ \\t]*/gm, () => { fixed('replaced \">>\" with \">\"'); return '> '; });\n  s = s.replace(/^[ \\t]*>(?=[^\\s>])/gm, '> ');\n  s = s.replace(/^[ \\t]+>/gm, '>');\n  {\n    const blocks = s.split(/\\n[ \\t]*\\n/).map(b => {\n      const ls = b.split('\\n');\n      if (ls.length > 1 && ls.every(l => /^>/.test(l)) && /^>\\s*[-—–]+\\s*\\S/.test(ls[ls.length - 1])) {\n        fixed('removed an attributed quote (no invented testimonials)');\n        return '';\n      }\n      return b;\n    });\n    s = blocks.join('\\n\\n');\n  }\n  // Generic and template headings.\n  s = s.split('\\n').map(line => {\n    const m = line.match(/^(##[ \\t]+)(.*)$/);\n    if (!m) return line;\n    const text = m[2].replace(/[:.؟?!]+$/, '').trim();\n    if (GENERIC_HEADING.test(text)) { fixed('removed a generic heading'); return null; }\n    if (TEMPLATE_HEADING.test(text)) {\n      const better = fixTemplateHeading(m[2], arabic);\n      if (!better) { fixed('removed a template heading'); return null; }\n      if (!TEMPLATE_HEADING.test(better)) { fixed('renamed a template heading'); return m[1] + better; }\n    }\n    return line;\n  }).filter(l => l !== null).join('\\n');\n  // Dashes, line by line (the \"- \" of a bullet and the \"> \" of a quote are kept).\n  s = s.split('\\n').map(line => {\n    const m = line.match(/^(\\s*-\\s+|\\s*>\\s?|##[ \\t]+)?([\\s\\S]*)$/);\n    const prefix = m[1] || '';\n    let rest = m[2];\n    if (!HAS_DASH(rest)) return line;\n    fixed('replaced long dashes');\n    const mode = /^##/.test(prefix) ? 'title' : /^\\s*-/.test(prefix) ? 'bullet' : 'prose';\n    return prefix + fixDashes(rest, arabic, mode);\n  }).join('\\n');\n  if (arabic) s = saudiMonths(s);\n  s = dropSentences(s, statBad, 'removed an unsourced statistic');\n  s = dropSentences(s, brandClaimBad, 'removed a Cloud Valley figure or promise');\n  s = fixLanguage(s, arabic);\n  s = s.replace(/\\n{3,}/g, '\\n\\n');\n  s = fixSpacing(s, arabic);\n  s = unquoteStray(s, arabic);\n  s = pruneFaq(s, arabic);\n  s = s.replace(/[ \\t]+$/gm, '').replace(/\\n{3,}/g, '\\n\\n').trim();\n  return fixLinks(s, arabic);\n}\n\n// Internal links: kept only when well formed, in this language, to a page in\n// LINK_TARGETS (not this article), outside headings, FAQ questions and the\n// summary block, and at most LINKS_MAX per language. Any other link becomes its\n// anchor text, and broken link syntax is removed, so the site never shows raw\n// brackets. Runs last, on the blocks as the site splits them.\nfunction fixLinks(md, arabic) {\n  const lang = arabic ? 'ar' : 'en';\n  let kept = 0;\n  const usedHrefs = new Set();\n  // Broken link syntax: \"[text](/en/x\" without \")\", \"[text] (/en/x)\", \"[](...)\",\n  // \"[text]( /en/x )\", \"text](/en/x)\".\n  const BROKEN_FULL = /\\[([^[\\]\\n]*)\\][ \\t]*\\(([^()\\n]*)\\)/g;\n  const BROKEN_OPEN = /\\[([^[\\]\\n]*)\\](?:\\(|[ \\t]+\\((?=\\/|https?:))([^()\\s]*)/g;\n  const BROKEN_CLOSE = /\\](?:\\(|[ \\t]+\\((?=\\/|https?:))[^()\\s]*\\)?/g;\n  const tidyLine = t => t.replace(/(\\S)[ \\t]{2,}/g, '$1 ').replace(/[ \\t]+([,،.;؛:!?؟])/g, '$1');\n  return md.split(/\\n[ \\t]*\\n/).map((block, bi) => {\n    const lines = block.split('\\n');\n    // Lines where a link is never allowed: a heading, the \"> \" lines of a FAQ\n    // question, and the summary block (the first block).\n    let zone = 0;\n    let where = '';\n    if (/^\\s*## /.test(block)) { zone = lines.length; where = 'in a heading'; }\n    else if (/^\\s*>/.test(block)) {\n      const qEnd = lines.findIndex(l => !l.trimStart().startsWith('>'));\n      if (qEnd > 0) { zone = qEnd; where = 'in a FAQ question'; }\n    }\n    if (bi === 0 && !where) { zone = lines.length; where = 'in the summary block'; }\n    const keep = []; // kept links, held as placeholders while the rest is cleaned\n    let broken = false;\n    let out = lines.map((line, li) => {\n      let unwrapped = false;\n      let t = line.replace(LINK_RE, (m, anchor, href) => {\n        const target = href.replace(/^\\/(?:ar|en)(?=\\/|$)/, '');\n        const why = li < zone ? where\n          : !anchor.trim() ? 'without text'\n          : /^https?:/i.test(href) ? 'to another website'\n          : !INTERNAL_HREF.test(href) ? 'with an address the site cannot use'\n          : href.slice(1, 3) !== lang ? 'to the other language'\n          : target === '/blog/' + slug ? 'to the article itself'\n          : !LINK_TARGETS.includes(target) ? 'to a page that does not exist'\n          : usedHrefs.has(href) ? 'repeated'\n          : kept >= LINKS_MAX ? 'beyond the first ' + LINKS_MAX\n          : '';\n        if (why) { fixed(why === 'repeated' ? 'removed a repeated link' : 'removed a link ' + why); unwrapped = true; return anchor.trim(); }\n        kept++;\n        usedHrefs.add(href);\n        keep.push(m);\n        return '\\u0000' + (keep.length - 1) + '\\u0000';\n      });\n      const before = t;\n      for (let i = 0; i < 3; i++) {\n        t = t.replace(/!\\[/g, '[')\n          .replace(BROKEN_FULL, (m, anchor) => anchor.trim())\n          .replace(BROKEN_OPEN, (m, anchor, href) => anchor.trim() + (href.match(/[.,;:!?،؛؟]+$/) || [''])[0])\n          .replace(BROKEN_CLOSE, '');\n      }\n      if (t !== before) { fixed('removed a broken link'); broken = true; }\n      return t !== before || unwrapped ? tidyLine(t) : t;\n    });\n    // After broken link syntax, stray square brackets in that block go too.\n    if (broken) out = out.map(t => t.replace(/[[\\]]/g, ''));\n    return out.map(t => t.replace(/\\u0000(\\d+)\\u0000/g, (m, i) => keep[Number(i)])).join('\\n');\n  }).join('\\n\\n');\n}\n\n// ---------- 0. Bodies ----------\nconst MARKER = /<!--\\s*ar\\s*-->/i;\nlet enRaw = String(data.enBody || '');\nlet arRaw = String(data.arBody || '');\nif (MARKER.test(enRaw)) { enRaw = enRaw.split(MARKER)[0]; fixed('removed Arabic text the English step added'); }\nif (MARKER.test(arRaw)) { arRaw = arRaw.split(MARKER).pop(); fixed('removed English text the Arabic step echoed'); }\nlet en = fixHalf(enRaw, false);\nlet ar = fixHalf(arRaw, true);\n// The summary block written without its \"> \" marks (seen in live Arabic output):\n// when the other half opens with a summary and this half opens with 2 to 4 short\n// lines in one block, those lines are the summary.\nconst opensWithSummary = half => (half.split(/\\n[ \\t]*\\n/)[0] || '').split('\\n').every(l => /^> \\S/.test(l));\nfunction restoreSummary(half, otherHalf, label) {\n  if (opensWithSummary(half) || !opensWithSummary(otherHalf)) return half;\n  const blocks = half.split(/\\n[ \\t]*\\n/);\n  const ls = (blocks[0] || '').split('\\n');\n  if (ls.length < 2 || ls.length > 4 || !ls.every(l => words(l) >= 5 && !/^(?:##|-\\s|>)/.test(l))) return half;\n  fixed('added the \"> \" marks to the ' + label + ' summary block');\n  blocks[0] = ls.map(l => '> ' + l.trim()).join('\\n');\n  return blocks.join('\\n\\n');\n}\nar = restoreSummary(ar, en, 'Arabic');\nen = restoreSummary(en, ar, 'English');\n\n// ---------- 0b. Frontmatter text ----------\nconst plain = s => unlink(String(s == null ? '' : s).replace(/!\\[[^\\]\\n]*\\]\\([^)\\n]*\\)/g, '')).replace(/\\r?\\n/g, ' ').replace(/[*_`#]/g, '').replace(/^[\"'\\s]+|[\"'\\s]+$/g, '').replace(/\\s+/g, ' ').trim();\nfor (const k of ['title', 'titleAr', 'excerpt', 'excerptAr', 'description', 'descriptionAr']) {\n  const arabic = /Ar$/.test(k);\n  let v = plain(fm[k]);\n  if (HAS_DASH(v)) { v = fixDashes(v, arabic, /title/.test(k) ? 'title' : 'prose'); fixed('replaced long dashes in ' + k); }\n  if (arabic) v = saudiMonths(v);\n  if (!/title/.test(k)) {\n    const parts = sentencesOf(v);\n    const keep = parts.filter(x => !statBad(x) && !brandClaimBad(x));\n    if (keep.length && keep.length < parts.length) { v = keep.join(' '); fixed('removed a statistic from ' + k); }\n  }\n  fm[k] = v;\n}\nif (!fm.title && data.topic && !AR_LETTER.test(data.topic)) { fm.title = plain(data.topic); fixed('title taken from the topic'); }\nif (fm.dateAr) fm.dateAr = saudiMonths(fm.dateAr);\nfor (const k of ['title', 'titleAr']) if (chars(fm[k]) > TITLE_MAX) { fm[k] = cutWords(fm[k], TITLE_MAX); fixed('shortened ' + k); }\n// Search descriptions: cut a long one at a sentence (or a word); fill a missing one\n// from the excerpt or from the summary block at the top of the article.\nconst summaryText = half => {\n  const first = (half.split(/\\n[ \\t]*\\n/)[0] || '');\n  return first.split('\\n').every(l => /^>/.test(l)) ? first.replace(/^>\\s?/gm, '').replace(/\\s+/g, ' ').trim() : '';\n};\nconst fitDescription = s => {\n  const str = plain(s);\n  if (chars(str) <= DESCRIPTION_MAX) return str;\n  // 1. whole sentences; 2. up to the last comma; 3. whole words.\n  let acc = '';\n  for (const part of sentencesOf(str)) { const next = acc ? acc + ' ' + part : part; if (chars(next) <= DESCRIPTION_MAX) acc = next; else break; }\n  if (chars(acc) >= DESCRIPTION_MIN) return acc;\n  const head = [...str].slice(0, DESCRIPTION_MAX).join('');\n  const comma = Math.max(head.lastIndexOf(','), head.lastIndexOf('،'));\n  if (comma > 0 && chars(head.slice(0, comma)) >= DESCRIPTION_MIN) return head.slice(0, comma).trim() + '.';\n  return cutWords(str, DESCRIPTION_MAX - 1) + '.';\n};\nfor (const [k, ex, half] of [['description', 'excerpt', en], ['descriptionAr', 'excerptAr', ar]]) {\n  let v = fm[k];\n  if (chars(v) > DESCRIPTION_MAX) { v = fitDescription(v); fixed('shortened ' + k + ' to ' + DESCRIPTION_MAX + ' characters or fewer'); }\n  if (chars(v) < DESCRIPTION_MIN) {\n    const from = [fm[ex], summaryText(half)].map(fitDescription).find(x => chars(x) >= DESCRIPTION_MIN);\n    if (from) { v = from; fixed(k + ' filled from the ' + (from === fitDescription(fm[ex]) ? 'excerpt' : 'summary')); }\n  }\n  fm[k] = v;\n  if (!fm[ex] && v) { fm[ex] = v; fixed(ex + ' taken from the description'); }\n}\n\n// ---------- Write the file (same format as the existing articles) ----------\n// The site's parser strips one pair of surrounding double quotes, so an inner\n// double quote becomes a typographic one and the value stays on one line.\nconst q = s => '\"' + String(s == null ? '' : s).replace(/\"/g, '’').replace(/\\r?\\n/g, ' ').trim() + '\"';\nconst fmLines = [\n  'title: ' + q(fm.title),\n  'titleAr: ' + q(fm.titleAr),\n  'excerpt: ' + q(fm.excerpt),\n  'excerptAr: ' + q(fm.excerptAr),\n  'description: ' + q(fm.description),\n  'descriptionAr: ' + q(fm.descriptionAr),\n  'num: ' + fm.num,\n  'numAr: ' + fm.numAr,\n  'kicker: ' + q(fm.kicker),\n  'kickerAr: ' + q(fm.kickerAr),\n  'date: ' + q(fm.date),\n  'dateAr: ' + q(fm.dateAr),\n  'isoDate: ' + fm.isoDate,\n  'readTime: ' + q(fm.readTime),\n  'readTimeAr: ' + q(fm.readTimeAr),\n  'serviceNum: ' + fm.serviceNum,\n];\nconst body = en + '\\n\\n<!-- AR -->\\n\\n' + ar;\nconst fileContent = '---\\n' + fmLines.join('\\n') + '\\n---\\n\\n' + body + '\\n';\n\n// ---------- 1. Frontmatter ----------\nfor (const k of ['title', 'titleAr', 'excerpt', 'excerptAr', 'description', 'descriptionAr']) {\n  if (!String(fm[k] || '').trim()) fail('frontmatter: ' + (/Ar$/.test(k) ? 'Arabic ' : '') + k + ' is missing');\n}\nif (fm.titleAr && !AR_LETTER.test(fm.titleAr)) fail('frontmatter: titleAr is not in Arabic');\nif (fm.title && arCount(fm.title) > latinCount(fm.title)) fail('frontmatter: the English title is in Arabic');\nif (!/^0[1-8]$/.test(String(fm.serviceNum || ''))) fail('frontmatter: serviceNum is not 01 to 08');\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(fm.isoDate || ''))) fail('frontmatter: isoDate is not yyyy-MM-dd');\nfor (const k of ['description', 'descriptionAr']) {\n  if (chars(fm[k]) > DESCRIPTION_MAX) fail(k + ' is ' + chars(fm[k]) + ' characters (max ' + DESCRIPTION_MAX + ')' + (k === 'descriptionAr' ? ' (Arabic)' : ''));\n}\nfor (const k of ['title', 'titleAr']) if (chars(fm[k]) > TITLE_MAX) fail(k + ' is longer than ' + TITLE_MAX + ' characters');\n// Read the file back the way the site does (src/lib/blog-data.ts).\n{\n  const m = fileContent.match(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---\\r?\\n([\\s\\S]*)$/);\n  if (!m) fail('frontmatter block cannot be read by the site');\n  else {\n    const meta = {};\n    for (const line of m[1].split(/\\r?\\n/)) {\n      const kv = line.match(/^([a-zA-Z][a-zA-Z0-9_]*):\\s*(.*)$/);\n      if (!kv) { fail('frontmatter line the site cannot read: ' + line.slice(0, 40)); continue; }\n      meta[kv[1]] = kv[2].trim().replace(/^\"(.*)\"$/, '$1');\n    }\n    const asWritten = v => q(v).slice(1, -1);\n    for (const k of ['title', 'titleAr', 'description', 'descriptionAr', 'excerpt', 'excerptAr']) {\n      if (meta[k] !== asWritten(fm[k])) fail('frontmatter value ' + k + ' changes when the site reads it');\n    }\n  }\n}\n\n// ---------- 2. Address ----------\nif (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {\n  fail('the article address \"' + slug + '\" is empty or invalid (the English title must contain English words)');\n} else if (Array.isArray(existingSlugs) && existingSlugs.includes(slug)) {\n  fail('an article with the address \"' + slug + '\" already exists: write a clearly different English title');\n}\n\n// ---------- 3. Body: length, language, summary block, FAQ ----------\nif (words(unlink(en)) < MIN_WORDS_EN) fail('English part has only ' + words(unlink(en)) + ' words (the output may be cut off)');\nif (words(unlink(ar)) < MIN_WORDS_AR || arCount(unlink(ar)) < 4 * latinCount(unlink(ar))) fail('Arabic part is missing, too short or not in Arabic');\nfor (const [half, label, faq] of [[en, 'English', FAQ_EN], [ar, 'Arabic', FAQ_AR]]) {\n  const blocks = half.split(/\\n[ \\t]*\\n/);\n  const first = blocks[0] || '';\n  const firstLines = first.split('\\n');\n  if (!firstLines.every(l => /^> \\S/.test(l)) || words(first) < SUMMARY_MIN_WORDS) {\n    fail(label + ' part does not open with the summary block (2 to 4 lines starting with \"> \", 60 to 90 words)');\n  }\n  const faqCount = (half.match(new RegExp('^' + faq + '[ \\\\t]*$', 'gm')) || []).length;\n  if (faqCount !== 1) fail(label + ' part has ' + faqCount + ' FAQ headings \"' + faq + '\" (must be exactly 1)');\n  let inFaq = false;\n  let qa = 0;\n  for (const b of blocks) {\n    const ls = b.split('\\n');\n    if (/^##[ \\t]/.test(ls[0])) { inFaq = ls[0].trim() === faq; continue; }\n    if (!inFaq || !/^>/.test(ls[0])) continue;\n    const qEnd = ls.findIndex(l => !/^>/.test(l));\n    if (qEnd > 0) qa++;\n  }\n  if (faqCount === 1 && qa < FAQ_MIN) fail(label + ' FAQ has ' + qa + ' questions written as \"> question\" + answer line (needs 3)');\n}\n\n// ---------- 4. What the website test checks (tests/content.test.mjs) ----------\nconst SITE_RULES = [\n  [/\\*\\*[^*\\n]+\\*\\*/, 'bold **text**'],\n  [/(^|[^*])\\*[^*\\s][^*\\n]*\\*(?!\\*)/m, 'italic *text*'],\n  [/^#{3,}\\s/m, '### heading'],\n  [/^\\|.*\\|\\s*$/m, 'table'],\n  [/!\\[[^\\]]*\\]\\(/, 'image'],\n  [/```/, 'code fence'],\n  [/^>>/m, 'a line starting with >>'],\n  [/^={3,}\\s*$/m, 'a === separator line'],\n];\nfor (const [re, label] of SITE_RULES) if (re.test(body)) fail('body contains ' + label + ' (the site cannot show it)');\nif ((body.match(/<!-- AR -->/g) || []).length !== 1) fail('the <!-- AR --> marker must appear exactly once');\nif (/^# /m.test(body)) fail('body contains a \"#\" heading');\n// Links, checked the way the site test does (tests/content.test.mjs) plus this\n// workflow's own limits. Whatever looks like a link and is not an allowed one\n// fails the post, so a file the site test would reject is never pushed.\nfor (const [lang, half] of [['en', en], ['ar', ar]]) {\n  const label = lang === 'en' ? 'English' : 'Arabic';\n  let n = 0;\n  half.split(/\\r?\\n\\r?\\n+/).map(b => b.trim()).filter(Boolean).forEach((block, bi) => {\n    if (block.includes('![')) fail(label + ' part contains an image (the automation adds none)');\n    const lines = block.split(/\\r?\\n/);\n    let zone = '';\n    if (block.startsWith('## ')) zone = block;\n    else if (block.startsWith('>')) {\n      const qEnd = lines.findIndex(l => !l.trimStart().startsWith('>'));\n      if (qEnd > 0) zone = lines.slice(0, qEnd).join('\\n');\n    }\n    if (bi === 0 && !zone) zone = block;\n    if (/\\[[^\\]\\n]*\\]\\(/.test(zone)) fail(label + ' part has a link in a heading, a FAQ question or the summary block');\n    const rest = block.replace(LINK_RE, '');\n    if (/\\]\\(|\\]\\s+\\((\\/|https?:)/.test(rest)) fail(label + ' part has a broken link near: \"' + (rest.match(/.{0,30}\\]\\s*\\(.{0,30}/) || [''])[0] + '\"');\n    for (const [, anchor, href] of block.matchAll(LINK_RE)) {\n      n++;\n      const target = href.replace(/^\\/(?:ar|en)/, '');\n      if (!anchor.trim()) fail(label + ' part has a link without text: ' + href);\n      if (!INTERNAL_HREF.test(href) || !href.startsWith('/' + lang + '/') || !LINK_TARGETS.includes(target) || target === '/blog/' + slug) {\n        fail(label + ' part links to an address that is not allowed: ' + href);\n      }\n    }\n  });\n  if (n > LINKS_MAX) fail(label + ' part has ' + n + ' links (at most ' + LINKS_MAX + ')');\n}\n// Titles, excerpts and descriptions are shown as plain text.\nfor (const [k, v] of Object.entries(fm)) if (/\\]\\(|!\\[/.test(String(v == null ? '' : v))) fail('frontmatter ' + k + ' contains a link or an image');\nif (/<\\/?[a-zA-Z][^>]*>/.test(body.replace('<!-- AR -->', ''))) fail('body contains raw HTML');\n\n// ---------- 5. Owner rules: dashes, statistics, month names, claims ----------\nif (/[—–]/.test(fileContent)) fail('contains a long dash (— or –)');\nfor (const block of body.split(/\\n[ \\t]*\\n/)) {\n  const snippet = block.replace(/\\s+/g, ' ').trim().slice(0, 70);\n  const label = AR_LETTER.test(block) ? ' (Arabic)' : '';\n  if (statBad(block)) fail('states a statistic without a source' + label + ': \"' + snippet + '\"');\n  if (brandClaimBad(block)) fail('states a Cloud Valley figure or promise' + label + ': \"' + snippet + '\"');\n}\nfor (const [old] of LEVANTINE_MONTHS) if (monthRe(old).test(ar + fm.dateAr)) fail('Arabic uses a non-Saudi month name: ' + old);\n\n// ---------- 6. Headings and language ----------\nfor (const h of body.match(/^##[ \\t]+.*$/gm) || []) {\n  const text = h.replace(/^##[ \\t]+/, '').replace(/[:.؟?!]+$/, '').trim();\n  if (GENERIC_HEADING.test(text)) fail('uses a generic heading: \"' + text + '\"');\n  else if (TEMPLATE_HEADING.test(text)) fail('uses a template heading: \"' + text.slice(0, 60) + '\"');\n}\nfor (const line of unlink(en).split('\\n')) {\n  if (arCount(line) >= 15 && arCount(line) > latinCount(line)) fail('English part contains Arabic text: \"' + line.trim().slice(0, 60) + '\"');\n}\nfor (const h of ar.match(/^##[ \\t]+.*$/gm) || []) if (!AR_LETTER.test(h)) fail('Arabic part has a heading that is not in Arabic: \"' + h.slice(3, 60) + '\"');\n\n// Which writing attempt this is (for the record).\nlet attempt = 1;\ntry {\n  const prev = $('Retry Writing?').first(0);\n  if (prev && prev.json && prev.json.topic === data.topic && prev.json.retry) attempt = prev.json.attempt + 1;\n} catch (e) { /* first attempt */ }\n\nreturn [{\n  json: {\n    qualityPassed: issues.length === 0,\n    qualityIssues: issues,\n    qualityReport: issues.length ? issues.join('; ') : 'all checks passed',\n    autoFixes,\n    attempt,\n    fileContent,\n    contentLength: fileContent.length,\n    slug,\n    topic: data.topic,\n    rowNumber: data.rowNumber,\n    colA: data.colA,\n    colB: data.colB,\n    colC: data.colC,\n    todayDate: data.todayDate,\n    service: data.service,\n    articleTitle: fm.title || data.topic,\n    enTitle: fm.title,\n    enExcerpt: fm.excerpt,\n    arTitle: fm.titleAr,\n    arExcerpt: fm.excerptAr\n  }\n}];\n"
+      },
+      "id": "quality-gate",
+      "name": "Quality Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-quality-passed",
+              "leftValue": "={{ $json.qualityPassed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-quality",
+      "name": "If Quality Passed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The post failed the Quality Gate (nothing was pushed). Decide without a person:\n// - attempts 1 and 2: write the post again, giving Gemini the exact problems;\n// - attempt 3 fails too: skip this topic (sheet \"skipped: ...\") and the run moves\n//   on to the next pending topic.\nconst MAX_ATTEMPTS = 3;\nconst gate = $('Quality Gate').first().json;\nconst plan = $('Collect Existing Posts').first().json;\nlet attempt = 1;\ntry {\n  // The last time \"Retry Writing?\" sent a rewrite (its true output), for this topic.\n  const prev = $('Retry Writing?').first(0);\n  if (prev && prev.json && prev.json.topic === plan.topic && prev.json.retry) attempt = prev.json.attempt + 1;\n} catch (e) { /* first failure in this run */ }\nconst retry = attempt < MAX_ATTEMPTS;\n// Only the Arabic half is wrong: rewrite the Arabic only (one Gemini call, not two).\nconst ARABIC_ISSUE = /Arabic|titleAr|descriptionAr|excerptAr|الأسئلة الشائعة/;\nconst issues = gate.qualityIssues || [];\nconst arabicOnly = issues.length > 0 && issues.every(i => ARABIC_ISSUE.test(i));\nreturn [{\n  json: {\n    ...plan,\n    retry,\n    attempt,\n    arabicOnly,\n    retryFeedback: issues.map(i => '- ' + i).join('\\n'),\n    qualityReport: gate.qualityReport\n  }\n}];\n"
+      },
+      "id": "decide-retry",
+      "name": "Decide Retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-retry",
+              "leftValue": "={{ $json.retry }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-retry",
+      "name": "Retry Writing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3080,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-arabic-only",
+              "leftValue": "={{ $json.arabicOnly }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-arabic-only",
+      "name": "Arabic Only?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Three attempts failed the Quality Gate: nothing was pushed. Mark the row\n// \"skipped\" with the reasons (kept for the record, nobody has to act on it) and\n// go back to the sheet for the next pending topic. Set the row back to\n// \"pending\" to try the topic again later.\nconst decision = $('Decide Retry').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = ('skipped: ' + decision.qualityReport).slice(0, 1000);\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
+      },
+      "id": "prepare-skipped",
+      "name": "Prepare Skipped Sheet Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1IZ-LSfKT4MjBZUckoG0APRN6l_yxyj3CRDWrKziMVkg"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "842714749",
+          "cachedResultName": "Topics",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1IZ-LSfKT4MjBZUckoG0APRN6l_yxyj3CRDWrKziMVkg/edit#gid=842714749"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "={{ $('Find First Pending Topic').first().json.colA }}"
+          ],
+          "value": {}
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "mark-skipped",
+      "name": "Mark Topic as Skipped in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3520,
+        900
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "aPlOnNF1lEPwYkVQ",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "minutes"
+      },
+      "id": "wait-deploy",
+      "name": "Wait for Site Deploy",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3740,
+        400
+      ],
+      "webhookId": "b3f1c9a2-6d4e-4f7a-9c1b-2e8d5a7f0c41"
+    },
+    {
+      "parameters": {
+        "content": "## 1-3. Schedule & cadence gate\nThe trigger fires **every day** at 18:00 (Asia/Riyadh, also set in the workflow settings). **Skip Unless Due** publishes only when the last `used` row in column C is 2 or more days old, so a failed run is retried **tomorrow** instead of losing two days.\n\nRows marked `skipped` or `duplicate` do not count as published.",
+        "height": 300,
+        "width": 640
       },
       "id": "sticky-1",
       "name": "Sticky 1",
@@ -498,14 +858,14 @@
       "typeVersion": 1,
       "position": [
         -60,
-        120
+        60
       ]
     },
     {
       "parameters": {
-        "content": "## 4. Find Topic\nPicks the first row where column B = `pending`.\n\nA = topic, B = status, C = date used.",
-        "height": 220,
-        "width": 240
+        "content": "## 4-6. Topic and duplicate check\nFirst row whose column B is `pending` (A = topic, B = status, C = date). The run comes back here after a skipped or duplicate topic: **at most 3 topics per run**.\n\n**List Existing Blog Posts** reads `src/content/blog` on GitHub. A topic that repeats an existing article, or a topic already marked `used` in the sheet, is **not written**: its row becomes `duplicate: <what it repeats>` (bottom branch) and the next pending topic is tried. If the listing fails, only the sheet check runs.\n\nThe pages articles may link to are the `STATIC_LINK_TARGETS` list at the top of **Collect Existing Posts** (plus every existing article): add a new site page there.",
+        "height": 300,
+        "width": 880
       },
       "id": "sticky-2",
       "name": "Sticky 2",
@@ -513,97 +873,97 @@
       "typeVersion": 1,
       "position": [
         620,
-        180
+        60
       ]
     },
     {
       "parameters": {
-        "content": "## 5-6. Generate English + Pick Service\nGemini writes the English post AND chooses which of the 8 Cloud Valley services it belongs to. The Clean node parses the SERVICE / TITLE / EXCERPT / DESCRIPTION / READTIME header and the body.\n\nRetries 3x on Gemini 429/503.",
-        "height": 240,
-        "width": 460
+        "content": "## 7-10. Writing (two Gemini calls)\n**English** first, with the site rules in the prompt (only `##`, `- `, `> `, paragraphs; no dashes; no statistics; FAQ as `> question` + answer line; description of 155 characters or fewer).\nThen the **Arabic article written natively** from the English brief (not a sentence by sentence translation), with Saudi month names and the exact heading `## الأسئلة الشائعة`.\nEach prompt lists the site addresses it may link to (2 to 3 internal links per language, from **Collect Existing Posts**).\nOn a rewrite, both prompts receive the Quality Gate problems. 3 tries each on Gemini errors.",
+        "height": 300,
+        "width": 900
       },
       "id": "sticky-3",
       "name": "Sticky 3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        860,
-        140
+        1520,
+        60
       ]
     },
     {
       "parameters": {
-        "content": "## 7-8. Localize to Arabic\nSecond Gemini call produces an Arabic-first localization (not a literal translation), mirroring the English structure.\n\nRetries 3x on Gemini 429/503.",
-        "height": 240,
-        "width": 460
+        "content": "## 11-13. Assemble + Quality Gate\n**Assemble** builds the frontmatter and the address (slug from the English title, apostrophes dropped, cut on a whole word; if taken, from the topic).\n**Quality Gate** first fixes what code can fix (dashes, `>>`, `===`, bold, links that are not valid internal links (up to 3 valid ones per language are kept), images, tables, numbered lists, `###`, FAQ format, repeated FAQ headings, a pasted-twice article, unsourced statistics, Levantine month names, description length, spacing), then checks the file against `tests/content.test.mjs` and the owner rules. Nothing is pushed unless every check passes.",
+        "height": 300,
+        "width": 640
       },
       "id": "sticky-4",
       "name": "Sticky 4",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1300,
-        140
+        2400,
+        60
       ]
     },
     {
       "parameters": {
-        "content": "## 9. Assemble File\nShared frontmatter + English body + `<!-- AR -->` + Arabic body. Enforces the renderer-safe markdown subset.",
-        "height": 240,
-        "width": 240
+        "content": "## Failed checks: rewrite, then skip (no person needed)\n**Decide Retry**: attempts 1 and 2 send the exact problems back to Gemini (only the Arabic step reruns when only the Arabic half is wrong). After attempt 3 the row is marked `skipped: <reasons>` and the run goes back to the sheet for the next pending topic.\n\nNothing waits for approval. To try a skipped topic again, set its row back to `pending`.",
+        "height": 520,
+        "width": 900
       },
       "id": "sticky-5",
       "name": "Sticky 5",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1740,
-        140
+        2840,
+        560
       ]
     },
     {
       "parameters": {
-        "content": "## 10. Push to GitHub\n`cloudvalley` → `src/content/blog/<slug>.md` on `master`.\n\n`stopWorkflow` on error, so the topic is NOT marked used if the push fails.",
-        "height": 240,
-        "width": 240
+        "content": "## 14-16. Push and mark used\n`cloudvalley` -> `src/content/blog/<slug>.md` on `master` (this deploys the site). `stopWorkflow` on error, so the topic stays `pending` and the run turns red (and is logged, see the failure log).\nThe row is marked `used` with today's date right after the push.",
+        "height": 300,
+        "width": 640
       },
       "id": "sticky-6",
       "name": "Sticky 6",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1960,
-        140
+        3060,
+        60
       ]
     },
     {
       "parameters": {
-        "content": "## 11-12. Mark Used\nRuns **immediately after** a successful push — before Facebook. Sets column B = `used`, column C = today.\n\nMarking the sheet before the Facebook step keeps the window where a post exists on GitHub but is still `pending` as small as possible; that window is what lets the next run regenerate the same topic as a duplicate.",
-        "height": 240,
-        "width": 460
-      },
-      "id": "sticky-7",
-      "name": "Sticky 7",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        2180,
-        140
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## 13-15. Announce on Facebook & report\nBilingual post (Arabic lead + English) with the live URLs, posted to the Wady Cloud page via Graph API.\n\n`continueRegularOutput` on error, so a Facebook failure never fails the run — the blog is already published and the sheet is already updated.",
-        "height": 240,
-        "width": 680
+        "content": "## 17-20. Wait, announce, report\nWaits 5 minutes so the article is live before Facebook fetches the link preview, then posts the bilingual message (no long dashes, `www.wady.cloud` links).\n`continueRegularOutput` on the Facebook step: a Facebook failure never fails the run; **Output Success** reports it, with the writing attempt and the list of automatic fixes.",
+        "height": 300,
+        "width": 860
       },
       "id": "sticky-fb",
       "name": "Sticky FB",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2620,
-        140
+        3720,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Duplicate topic\nNothing was written. The row is marked `duplicate: <existing article or sheet topic>` and the run moves on. Reword the topic and set it back to `pending` to write it anyway.",
+        "height": 260,
+        "width": 460
+      },
+      "id": "sticky-dup",
+      "name": "Sticky Dup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        1060
       ]
     },
     {
@@ -660,7 +1020,69 @@
       "main": [
         [
           {
+            "node": "List Existing Blog Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Existing Blog Posts": {
+      "main": [
+        [
+          {
+            "node": "Collect Existing Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Existing Posts": {
+      "main": [
+        [
+          {
+            "node": "If Duplicate Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Duplicate Topic": {
+      "main": [
+        [
+          {
+            "node": "Prepare Duplicate Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Generate English Blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Duplicate Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Mark Topic as Duplicate in Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Topic as Duplicate in Sheet": {
+      "main": [
+        [
+          {
+            "node": "Read Wady Topics",
             "type": "main",
             "index": 0
           }
@@ -693,7 +1115,7 @@
       "main": [
         [
           {
-            "node": "Generate Arabic Translation",
+            "node": "Generate Arabic Article",
             "type": "main",
             "index": 0
           }
@@ -704,14 +1126,14 @@
       "ai_languageModel": [
         [
           {
-            "node": "Generate Arabic Translation",
+            "node": "Generate Arabic Article",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Generate Arabic Translation": {
+    "Generate Arabic Article": {
       "main": [
         [
           {
@@ -737,7 +1159,105 @@
       "main": [
         [
           {
+            "node": "Quality Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Gate": {
+      "main": [
+        [
+          {
+            "node": "If Quality Passed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Quality Passed": {
+      "main": [
+        [
+          {
             "node": "Push Blog to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decide Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Retry": {
+      "main": [
+        [
+          {
+            "node": "Retry Writing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Writing?": {
+      "main": [
+        [
+          {
+            "node": "Arabic Only?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Skipped Sheet Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arabic Only?": {
+      "main": [
+        [
+          {
+            "node": "Generate Arabic Article",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate English Blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Skipped Sheet Update": {
+      "main": [
+        [
+          {
+            "node": "Mark Topic as Skipped in Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Topic as Skipped in Sheet": {
+      "main": [
+        [
+          {
+            "node": "Read Wady Topics",
             "type": "main",
             "index": 0
           }
@@ -767,6 +1287,17 @@
       ]
     },
     "Mark Topic as Used": {
+      "main": [
+        [
+          {
+            "node": "Wait for Site Deploy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Site Deploy": {
       "main": [
         [
           {
@@ -826,7 +1357,8 @@
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "timezone": "Asia/Riyadh"
   },
   "tags": [],
   "pinData": {}
