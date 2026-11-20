@@ -26,5 +26,5 @@ Sources: `/Users/ali/Desktop/n8n/workflows/accez-blog-auto-deploy.json` (Nov 7) 
 5. Slug collision: if a title repeats an existing slug, the GitHub create fails, the topic stays `pending`, and the same topic is retried every day.
 6. No duplicate check, so similar topics become near-duplicate articles.
 7. The Facebook message contains "— — —" (long dashes) and links `wady.cloud` (redirects to www).
-8. Failure logging is set up only on paper (empty sheet tab, no Error Workflow setting).
+8. Failure logging is set up only on paper (empty sheet tab, no Error Workflow setting). The new version removes this branch: failed runs show in n8n's Executions tab.
 9. `Clean English/Arabic Output` throw on an empty answer, so one empty Gemini reply ends the run instead of being retried.

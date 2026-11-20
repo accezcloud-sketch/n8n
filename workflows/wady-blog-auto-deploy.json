@@ -444,68 +444,6 @@
       "onError": "continueRegularOutput"
     },
     {
-      "parameters": {},
-      "id": "error-trigger",
-      "name": "On This Workflow Failing",
-      "type": "n8n-nodes-base.errorTrigger",
-      "typeVersion": 1,
-      "position": [
-        0,
-        900
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Flatten the Error Trigger payload into a single row for the log tab.\n// Payload shape:\n//   { execution: { id, url, error: { message }, lastNodeExecuted, mode },\n//     workflow:  { id, name } }\n\nconst d = $input.first().json;\nconst execution = d.execution || {};\nconst workflow = d.workflow || {};\nconst error = execution.error || {};\n\nconst message = String(error.message || 'Unknown error')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 500);\n\nreturn [{\n  json: {\n    'Timestamp': $now.toFormat('yyyy-MM-dd HH:mm:ss'),\n    'Workflow': workflow.name || '(unknown)',\n    'Failed Node': execution.lastNodeExecuted || '(unknown)',\n    'Error': message,\n    'Execution URL': execution.url || '',\n  },\n}];\n"
-      },
-      "id": "format-failure",
-      "name": "Format Failure Row",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        220,
-        900
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "1IZ-LSfKT4MjBZUckoG0APRN6l_yxyj3CRDWrKziMVkg"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Run Errors"
-        },
-        "columns": {
-          "mappingMode": "autoMapInputData",
-          "matchingColumns": [],
-          "value": {}
-        },
-        "options": {}
-      },
-      "id": "log-failure",
-      "name": "Log Failure to Sheet",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        440,
-        900
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "aPlOnNF1lEPwYkVQ",
-          "name": "Google Sheets account"
-        }
-      }
-    },
-    {
       "parameters": {
         "resource": "file",
         "operation": "list",
@@ -923,7 +861,7 @@
     },
     {
       "parameters": {
-        "content": "## 14-16. Push and mark used\n`cloudvalley` -> `src/content/blog/<slug>.md` on `master` (this deploys the site). `stopWorkflow` on error, so the topic stays `pending` and the run turns red (and is logged, see the failure log).\nThe row is marked `used` with today's date right after the push.",
+        "content": "## 14-16. Push and mark used\n`cloudvalley` -> `src/content/blog/<slug>.md` on `master` (this deploys the site). `stopWorkflow` on error, so the topic stays `pending` and the run turns red in the Executions tab.\nThe row is marked `used` with today's date right after the push.",
         "height": 300,
         "width": 640
       },
@@ -964,21 +902,6 @@
       "position": [
         1300,
         1060
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## Failure log (self-handling)\nThis branch is **not** part of the main flow — it has its own Error Trigger and only runs when a run of this workflow fails.\n\n### Setup (one time)\n**1.** Add a tab named `Run Errors` to the Wady topics spreadsheet with these headers in row 1:\n\n`Timestamp` | `Workflow` | `Failed Node` | `Error` | `Execution URL`\n\n**2.** Open **Log Failure to Sheet** and pick that tab from the dropdown (left empty on purpose — the tab has to exist first).\n\n**3.** **Workflow Settings → Error Workflow → Wady Cloud Blog Auto Deploy** (this same workflow — n8n allows a workflow to handle its own failures).\n\n### Why\nEvery node here is `stopWorkflow` on error and nothing was watching. Five runs died silently between 2 Jul and 20 Jul 2026 and the only symptom was a gap in the blog. `Failed Node` names the exact node that broke.",
-        "height": 400,
-        "width": 700
-      },
-      "id": "sticky-error",
-      "name": "Sticky Error",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -60,
-        780
       ]
     }
   ],
@@ -1324,28 +1247,6 @@
         [
           {
             "node": "Output Success",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "On This Workflow Failing": {
-      "main": [
-        [
-          {
-            "node": "Format Failure Row",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format Failure Row": {
-      "main": [
-        [
-          {
-            "node": "Log Failure to Sheet",
             "type": "main",
             "index": 0
           }

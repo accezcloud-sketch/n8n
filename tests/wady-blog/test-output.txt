@@ -12,7 +12,6 @@ PASS credentials unchanged on Gemini Model AR
 PASS credentials unchanged on Push Blog to GitHub
 PASS credentials unchanged on Mark Topic as Used
 PASS credentials unchanged on Post Blog to Facebook Page
-PASS credentials unchanged on Log Failure to Sheet
 PASS every connection references existing nodes 
 PASS no secrets in parameters
 PASS Facebook message template has no long dashes
@@ -22,7 +21,6 @@ PASS code parses: Clean English Output
 PASS code parses: Clean Arabic Output
 PASS code parses: Assemble Blog File
 PASS code parses: Prepare Sheet Update
-PASS code parses: Format Failure Row
 PASS code parses: Collect Existing Posts
 PASS code parses: Prepare Duplicate Sheet Update
 PASS code parses: Quality Gate
@@ -156,4 +154,4 @@ PASS long title cut on a whole word without a dangling small word: why-every-sau
 PASS the website test passes on all 69 articles after the gate's fixes (even the ones the gate would send back)
 PASS no long dashes left in any fixed article
 
-108 checks, ALL PASSED
+106 checks, ALL PASSED

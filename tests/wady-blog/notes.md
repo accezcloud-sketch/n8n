@@ -28,8 +28,7 @@ The workflow does not make images, and it does not need to. The website draws ev
 4. For a dry run, make a test copy of the new workflow and disconnect **If Quality Passed → Push Blog to GitHub**. Also disconnect the duplicate and skip branches into the Mark ... in Sheet nodes. Then **Execute Workflow** and read the **Quality Gate** output: `qualityReport`, `autoFixes` and `fileContent`. Nothing is published or changed in the sheet. Delete the test copy afterwards.
 5. Optional local check: paste `fileContent` into `src/content/blog/<slug>.md` in the site repo, run `npm test`, then delete the file.
 6. For the real switch: deactivate the old workflow, then activate the new one.
-7. Error log: Workflow Settings → Error Workflow → choose this workflow itself. It gets a new ID on import, so this has to be set after the import. Then open **Log Failure to Sheet** and pick the `Run Errors` tab. Create the tab first with the headers Timestamp, Workflow, Failed Node, Error, Execution URL.
-8. After the first live run, check that the commit landed on `master`, the site deployed, the sheet row is `used`, and the Facebook post appeared.
+7. After the first live run, check that the commit landed on `master`, the site deployed, the sheet row is `used`, and the Facebook post appeared.
 
 ## What was tested (offline: run `node tests/wady-blog/test.cjs` from the repo root; output in `tests/wady-blog/test-output.txt`)
 

@@ -138,17 +138,16 @@ stickies = [
     sticky('Sticky 5', 'sticky-5', [2840, 560], 900, 520,
            '## Failed checks: rewrite, then skip (no person needed)\n**Decide Retry**: attempts 1 and 2 send the exact problems back to Gemini (only the Arabic step reruns when only the Arabic half is wrong). After attempt 3 the row is marked `skipped: <reasons>` and the run goes back to the sheet for the next pending topic.\n\nNothing waits for approval. To try a skipped topic again, set its row back to `pending`.'),
     sticky('Sticky 6', 'sticky-6', [3060, 60], 640, 300,
-           '## 14-16. Push and mark used\n`cloudvalley` -> `src/content/blog/<slug>.md` on `master` (this deploys the site). `stopWorkflow` on error, so the topic stays `pending` and the run turns red (and is logged, see the failure log).\nThe row is marked `used` with today\'s date right after the push.'),
+           '## 14-16. Push and mark used\n`cloudvalley` -> `src/content/blog/<slug>.md` on `master` (this deploys the site). `stopWorkflow` on error, so the topic stays `pending` and the run turns red in the Executions tab.\nThe row is marked `used` with today\'s date right after the push.'),
     sticky('Sticky FB', 'sticky-fb', [3720, 60], 860, 300,
            '## 17-20. Wait, announce, report\nWaits 5 minutes so the article is live before Facebook fetches the link preview, then posts the bilingual message (no long dashes, `www.wady.cloud` links).\n`continueRegularOutput` on the Facebook step: a Facebook failure never fails the run; **Output Success** reports it, with the writing attempt and the list of automatic fixes.'),
     sticky('Sticky Dup', 'sticky-dup', [1300, 1060], 460, 260,
            '## Duplicate topic\nNothing was written. The row is marked `duplicate: <existing article or sheet topic>` and the run moves on. Reword the topic and set it back to `pending` to write it anyway.'),
 ]
-old_err = next(x for x in json.load(open(ORIG, encoding='utf8'))['nodes'] if x['name'] == 'Sticky Error')
-old_err['position'] = [-60, 780]
-stickies.append(old_err)
-
-wf['nodes'] = wf['nodes'] + new + stickies
+# No separate failure log (owner decision, 2026-11-20): failed runs show in
+# n8n's Executions tab, so the old Error Trigger branch and its note are removed.
+FAILURE_LOG = {'On This Workflow Failing', 'Format Failure Row', 'Log Failure to Sheet', 'Sticky Error'}
+wf['nodes'] = [x for x in wf['nodes'] if x['name'] not in FAILURE_LOG] + new + stickies
 names = [x['name'] for x in wf['nodes']]
 assert len(names) == len(set(names)), 'duplicate node names'
 
@@ -186,8 +185,6 @@ c = {
     'Wait for Site Deploy': main(['Build Facebook Message']),
     'Build Facebook Message': main(['Post Blog to Facebook Page']),
     'Post Blog to Facebook Page': main(['Output Success']),
-    'On This Workflow Failing': main(['Format Failure Row']),
-    'Format Failure Row': main(['Log Failure to Sheet']),
 }
 wf['connections'] = c
 for src, outs in c.items():
@@ -198,12 +195,6 @@ for src, outs in c.items():
                 assert t['node'] in names, t['node']
 
 wf['name'] = 'Wady Cloud Blog Auto Deploy'
-# The failure log writes to a tab named "Run Errors" in the same sheet (columns
-# Timestamp, Workflow, Failed Node, Error, Execution URL). An empty tab here
-# made n8n refuse to publish ("1 node has issues").
-for n in wf['nodes']:
-    if n['name'] == 'Log Failure to Sheet':
-        n['parameters']['sheetName'] = {'__rl': True, 'mode': 'name', 'value': 'Run Errors'}
 wf['active'] = False
 wf['settings'] = {**wf['settings'], 'timezone': 'Asia/Riyadh'}
 assert list(wf.keys()) == orig_keys, (list(wf.keys()), orig_keys)
