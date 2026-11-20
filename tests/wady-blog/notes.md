@@ -4,7 +4,7 @@
 
 The new version works like the Accez one: nobody has to approve posts. Before anything goes to the website, the workflow checks the article against the site's rules and fixes what it can by itself, including long dashes, `>>` and `===` lines, bold, broken or unwanted links, images, tables, numbered lists, broken FAQ formatting, repeated FAQ headings, unsourced statistics, Levantine month names, descriptions over 160 characters and invented quotes.
 
-If an article still fails, Gemini writes it again and is told exactly what was wrong. It gets up to 3 attempts. After that the topic is marked `skipped: <reasons>` in the sheet and the next topic is written in the same run. A topic that repeats an existing article is marked `duplicate: ...` and skipped too. The Arabic version is now written natively from the English brief instead of being translated. Facebook is posted 5 minutes after the commit, once the page is live.
+If an article still fails, Gemini writes it again and is told exactly what was wrong. It gets up to 3 attempts. After that the topic is marked `skipped` in the sheet (the reasons are in that run's output in n8n) and the next topic is written in the same run. A topic that repeats an existing article is marked `duplicate: ...` and skipped too. The Arabic version is now written natively from the English brief instead of being translated. Facebook is posted 5 minutes after the commit, once the page is live.
 
 ## Links inside articles
 

@@ -101,14 +101,14 @@ PASS GitHub listing failed: the article is still published, with its article lin
 PASS published, Output Success says the Facebook post failed
 
 # (d) Duplicate topics are not written; the run moves on
-PASS topic repeating an existing article marked: duplicate: article case-studies-your-secret-weapon-for-clients (4 shared words (overlap 100%))
+PASS topic repeating an existing article marked: duplicate
 PASS the next pending topic was written in the same run
 PASS its file: src/content/blog/choosing-colours-for-a-saudi-restaurant-brand.md
-PASS repeat of a topic already used in the sheet caught even when the GitHub listing fails: duplicate: sheet topic "How to choose a domain name for your business" (3 shared words (overlap 100%))
+PASS repeat of a topic already used in the sheet caught even when the GitHub listing fails: duplicate
 
 # (c) A draft that cannot be fixed is rewritten, then skipped, and the run moves on (no person needed)
 PASS 3 attempts for the broken topic
-PASS row marked skipped with the reasons: skipped: English part has only 7 words (the output may be cut off); English part does not 
+PASS row marked skipped (one word): skipped
 PASS the rewrite prompt carries the exact problems
 PASS the next pending topic is published in the same run
 PASS skipped row is not counted as published by the cadence gate (only one "used")

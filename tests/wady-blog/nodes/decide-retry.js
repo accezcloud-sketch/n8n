@@ -1,6 +1,6 @@
 // The post failed the Quality Gate (nothing was pushed). Decide without a person:
 // - attempts 1 and 2: write the post again, giving Gemini the exact problems;
-// - attempt 3 fails too: skip this topic (sheet "skipped: ...") and the run moves
+// - attempt 3 fails too: skip this topic (sheet status "skipped") and the run moves
 //   on to the next pending topic.
 const MAX_ATTEMPTS = 3;
 const gate = $('Quality Gate').first().json;

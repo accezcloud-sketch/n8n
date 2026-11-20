@@ -528,7 +528,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// The topic repeats an existing article or an already published topic: nothing\n// is written. The status column gets \"duplicate: <what it repeats>\" so the row is\n// not picked again, and the run goes back to the sheet for the next pending topic.\n// Reword the topic and set it back to \"pending\" to write it anyway.\nconst plan = $('Collect Existing Posts').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = ('duplicate: ' + plan.duplicateOf + ' (' + plan.duplicateReason + ')').slice(0, 1000);\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
+        "jsCode": "// The topic repeats an existing article or an already published topic: nothing\n// is written. The status column gets the single word \"duplicate\" (the sheet keeps\n// only topic, status and date; what it repeats is in this run's output in n8n), so\n// the row is not picked again, and the run goes back to the sheet for the next pending topic.\n// Reword the topic and set it back to \"pending\" to write it anyway.\nconst plan = $('Collect Existing Posts').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = 'duplicate';\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
       },
       "id": "prepare-duplicate",
       "name": "Prepare Duplicate Sheet Update",
@@ -632,7 +632,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// The post failed the Quality Gate (nothing was pushed). Decide without a person:\n// - attempts 1 and 2: write the post again, giving Gemini the exact problems;\n// - attempt 3 fails too: skip this topic (sheet \"skipped: ...\") and the run moves\n//   on to the next pending topic.\nconst MAX_ATTEMPTS = 3;\nconst gate = $('Quality Gate').first().json;\nconst plan = $('Collect Existing Posts').first().json;\nlet attempt = 1;\ntry {\n  // The last time \"Retry Writing?\" sent a rewrite (its true output), for this topic.\n  const prev = $('Retry Writing?').first(0);\n  if (prev && prev.json && prev.json.topic === plan.topic && prev.json.retry) attempt = prev.json.attempt + 1;\n} catch (e) { /* first failure in this run */ }\nconst retry = attempt < MAX_ATTEMPTS;\n// Only the Arabic half is wrong: rewrite the Arabic only (one Gemini call, not two).\nconst ARABIC_ISSUE = /Arabic|titleAr|descriptionAr|excerptAr|الأسئلة الشائعة/;\nconst issues = gate.qualityIssues || [];\nconst arabicOnly = issues.length > 0 && issues.every(i => ARABIC_ISSUE.test(i));\nreturn [{\n  json: {\n    ...plan,\n    retry,\n    attempt,\n    arabicOnly,\n    retryFeedback: issues.map(i => '- ' + i).join('\\n'),\n    qualityReport: gate.qualityReport\n  }\n}];\n"
+        "jsCode": "// The post failed the Quality Gate (nothing was pushed). Decide without a person:\n// - attempts 1 and 2: write the post again, giving Gemini the exact problems;\n// - attempt 3 fails too: skip this topic (sheet status \"skipped\") and the run moves\n//   on to the next pending topic.\nconst MAX_ATTEMPTS = 3;\nconst gate = $('Quality Gate').first().json;\nconst plan = $('Collect Existing Posts').first().json;\nlet attempt = 1;\ntry {\n  // The last time \"Retry Writing?\" sent a rewrite (its true output), for this topic.\n  const prev = $('Retry Writing?').first(0);\n  if (prev && prev.json && prev.json.topic === plan.topic && prev.json.retry) attempt = prev.json.attempt + 1;\n} catch (e) { /* first failure in this run */ }\nconst retry = attempt < MAX_ATTEMPTS;\n// Only the Arabic half is wrong: rewrite the Arabic only (one Gemini call, not two).\nconst ARABIC_ISSUE = /Arabic|titleAr|descriptionAr|excerptAr|الأسئلة الشائعة/;\nconst issues = gate.qualityIssues || [];\nconst arabicOnly = issues.length > 0 && issues.every(i => ARABIC_ISSUE.test(i));\nreturn [{\n  json: {\n    ...plan,\n    retry,\n    attempt,\n    arabicOnly,\n    retryFeedback: issues.map(i => '- ' + i).join('\\n'),\n    qualityReport: gate.qualityReport\n  }\n}];\n"
       },
       "id": "decide-retry",
       "name": "Decide Retry",
@@ -713,7 +713,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Three attempts failed the Quality Gate: nothing was pushed. Mark the row\n// \"skipped\" with the reasons (kept for the record, nobody has to act on it) and\n// go back to the sheet for the next pending topic. Set the row back to\n// \"pending\" to try the topic again later.\nconst decision = $('Decide Retry').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = ('skipped: ' + decision.qualityReport).slice(0, 1000);\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
+        "jsCode": "// Three attempts failed the Quality Gate: nothing was pushed. Mark the row\n// \"skipped\" (one word: the sheet keeps only topic, status and date; the reasons\n// are in this run's output in n8n) and go back to the sheet for the next pending topic. Set the row back to\n// \"pending\" to try the topic again later.\nconst decision = $('Decide Retry').first().json;\nconst topicData = $('Find First Pending Topic').first().json;\nconst row = {};\nrow[topicData.colA] = topicData.topic;\nrow[topicData.colB] = 'skipped';\nif (topicData.colC) row[topicData.colC] = $now.toFormat('yyyy-MM-dd');\nreturn [{ json: row }];\n"
       },
       "id": "prepare-skipped",
       "name": "Prepare Skipped Sheet Update",
@@ -801,7 +801,7 @@
     },
     {
       "parameters": {
-        "content": "## 4-6. Topic and duplicate check\nFirst row whose column B is `pending` (A = topic, B = status, C = date). The run comes back here after a skipped or duplicate topic: **at most 3 topics per run**.\n\n**List Existing Blog Posts** reads `src/content/blog` on GitHub. A topic that repeats an existing article, or a topic already marked `used` in the sheet, is **not written**: its row becomes `duplicate: <what it repeats>` (bottom branch) and the next pending topic is tried. If the listing fails, only the sheet check runs.\n\nThe pages articles may link to are the `STATIC_LINK_TARGETS` list at the top of **Collect Existing Posts** (plus every existing article): add a new site page there.",
+        "content": "## 4-6. Topic and duplicate check\nFirst row whose column B is `pending` (A = topic, B = status, C = date). The run comes back here after a skipped or duplicate topic: **at most 3 topics per run**.\n\n**List Existing Blog Posts** reads `src/content/blog` on GitHub. A topic that repeats an existing article, or a topic already marked `used` in the sheet, is **not written**: its row becomes `duplicate` (bottom branch; what it repeats is in the run output) and the next pending topic is tried. If the listing fails, only the sheet check runs.\n\nThe pages articles may link to are the `STATIC_LINK_TARGETS` list at the top of **Collect Existing Posts** (plus every existing article): add a new site page there.",
         "height": 300,
         "width": 880
       },
@@ -846,7 +846,7 @@
     },
     {
       "parameters": {
-        "content": "## Failed checks: rewrite, then skip (no person needed)\n**Decide Retry**: attempts 1 and 2 send the exact problems back to Gemini (only the Arabic step reruns when only the Arabic half is wrong). After attempt 3 the row is marked `skipped: <reasons>` and the run goes back to the sheet for the next pending topic.\n\nNothing waits for approval. To try a skipped topic again, set its row back to `pending`.",
+        "content": "## Failed checks: rewrite, then skip (no person needed)\n**Decide Retry**: attempts 1 and 2 send the exact problems back to Gemini (only the Arabic step reruns when only the Arabic half is wrong). After attempt 3 the row is marked `skipped` (the reasons are in the run output) and the run goes back to the sheet for the next pending topic.\n\nNothing waits for approval. To try a skipped topic again, set its row back to `pending`.",
         "height": 520,
         "width": 900
       },
@@ -891,7 +891,7 @@
     },
     {
       "parameters": {
-        "content": "## Duplicate topic\nNothing was written. The row is marked `duplicate: <existing article or sheet topic>` and the run moves on. Reword the topic and set it back to `pending` to write it anyway.",
+        "content": "## Duplicate topic\nNothing was written. The row is marked `duplicate` (what it repeats is in the run output) and the run moves on. Reword the topic and set it back to `pending` to write it anyway.",
         "height": 260,
         "width": 460
       },

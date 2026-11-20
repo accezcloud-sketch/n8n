@@ -362,21 +362,21 @@ ok(r.status === 'published' && /FAILED/.test(r.output.facebook), 'published, Out
 // ===================================================================
 section('(d) Duplicate topics are not written; the run moves on');
 r = runPipeline(DRAFT, { rows: ROWS(), githubList: ALL_SLUGS, answers: { en: [en({ title: 'Choosing Colours for a Saudi Restaurant Brand' })], ar: [ar({ title: 'اختيار ألوان مطعم سعودي' })] } });
-ok(/^duplicate: article case-studies-your-secret-weapon-for-clients/.test(r.rows[1].json.Status), 'topic repeating an existing article marked: ' + r.rows[1].json.Status);
+ok(r.rows[1].json.Status === 'duplicate', 'topic repeating an existing article marked: ' + r.rows[1].json.Status);
 ok(r.status === 'published' && r.rows[2].json.Status === 'used', 'the next pending topic was written in the same run');
 ok(r.pushes[0] && r.pushes[0].filePath === 'src/content/blog/choosing-colours-for-a-saudi-restaurant-brand.md', 'its file: ' + (r.pushes[0] || {}).filePath);
 r = runPipeline(DRAFT, { rows: [
   { row_number: 2, Topic: 'How to choose a domain name for your business', Status: 'used', 'Date Used': '2026-11-10' },
   { row_number: 3, Topic: 'Choosing a domain name for a business', Status: 'pending', 'Date Used': '' }
 ], githubList: 'error', answers: { en: [en()], ar: [ar()] } });
-ok(/^duplicate: sheet topic/.test(r.rows[1].json.Status) && r.status === 'nothing left', 'repeat of a topic already used in the sheet caught even when the GitHub listing fails: ' + r.rows[1].json.Status);
+ok(r.rows[1].json.Status === 'duplicate' && r.status === 'nothing left', 'repeat of a topic already used in the sheet caught even when the GitHub listing fails: ' + r.rows[1].json.Status);
 
 // ===================================================================
 section('(c) A draft that cannot be fixed is rewritten, then skipped, and the run moves on (no person needed)');
 const shortEn = en({ body: '> Too short.\n\nNot enough text here.' });
 r = runPipeline(DRAFT, { rows: ROWS(), githubList: OTHER_SLUGS, answers: { en: [shortEn, shortEn, shortEn, en({ title: 'Choosing Colours for a Saudi Restaurant Brand' })], ar: [ar()] } });
 ok(r.gates.filter(g => g.topic.startsWith('Case')).length === 3, '3 attempts for the broken topic');
-ok(/^skipped: /.test(r.rows[1].json.Status) && /English part has only/.test(r.rows[1].json.Status), 'row marked skipped with the reasons: ' + r.rows[1].json.Status.slice(0, 90));
+ok(r.rows[1].json.Status === 'skipped', 'row marked skipped (one word): ' + r.rows[1].json.Status);
 const rewritePrompt = r.prompts.filter(p => p.kind === 'en')[1].prompt;
 ok(/YOUR PREVIOUS DRAFT WAS REJECTED/.test(rewritePrompt) && /English part has only/.test(rewritePrompt), 'the rewrite prompt carries the exact problems');
 ok(r.status === 'published' && r.rows[2].json.Status === 'used', 'the next pending topic is published in the same run');
