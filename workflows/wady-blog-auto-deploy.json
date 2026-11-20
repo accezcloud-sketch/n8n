@@ -477,8 +477,8 @@
         },
         "sheetName": {
           "__rl": true,
-          "mode": "list",
-          "value": ""
+          "mode": "name",
+          "value": "Run Errors"
         },
         "columns": {
           "mappingMode": "autoMapInputData",

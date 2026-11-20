@@ -91,9 +91,9 @@ PASS links: a broken link left in the title is caught by the final check (not pu
 PASS links: a run with broken and invalid links pushes only a file that passes the site test (published, links kept: [customer reviews](/en/blog/leverage-reviews-to-boost-online-sales) [تقييمات العملاء](/ar/blog/leverage-reviews-to-boost-online-sales))
 
 # Writer prompts: the list of valid addresses
-PASS the list has the 13 site pages and every other article (80)
-PASS English prompt lists every valid /en/ address and no other address (80) 
-PASS Arabic prompt lists every valid /ar/ address and no other address, the English brief has no /en/ links (80) 
+PASS the list has the 13 site pages and every other article (81)
+PASS English prompt lists every valid /en/ address and no other address (81) 
+PASS Arabic prompt lists every valid /ar/ address and no other address, the English brief has no /en/ links (81) 
 PASS both prompts give the link rules (2 to 3 links, not in headings, FAQ questions or the summary)
 PASS the Arabic prompt shows the English links as their words only
 PASS GitHub listing failed: the prompt offers only the 13 site pages, no article links
@@ -131,7 +131,7 @@ PASS apostrophe dropped, not "brand-s": your-brands-voice-consistency-across-all
 PASS long title cut on a whole word without a dangling small word: why-every-saudi-restaurant-needs-a-clear-brand-identity
 
 # Stress: every published article run through the Quality Gate (as if Gemini had written it)
-  passed 26 / 68 existing articles; failures by reason:
+  passed 27 / 69 existing articles; failures by reason:
     41  Arabic part does not open with the summary block (N to N lines starting with "> ", N to N words)
     38  English part does not open with the summary block (N to N lines starting with "> ", N to N words)
     25  English part has N FAQ headings "## Frequently Asked Questions" (must be exactly N)
@@ -139,11 +139,11 @@ PASS long title cut on a whole word without a dangling small word: why-every-sau
     1  English part has only N words (the output may be cut off)
     1  Arabic part is missing, too short or not in Arabic
   auto fixes applied:
-    68  removed a link to a page that does not exist
-    68  used Saudi month names in Arabic
+    69  removed a link to a page that does not exist
+    69  used Saudi month names in Arabic
     23  removed an unsourced statistic
-    9  replaced long dashes
-    8  removed a link in the summary block
+    10  replaced long dashes
+    9  removed a link in the summary block
     8  turned a stray quote into a paragraph
     8  separated headings, lists and quotes with blank lines
     6  took the FAQ answer out of the quote
@@ -153,7 +153,7 @@ PASS long title cut on a whole word without a dangling small word: why-every-sau
     1  removed a FAQ question whose answer was removed
     1  kept the first 3 FAQ questions
     1  removed a Cloud Valley figure or promise
-PASS the website test passes on all 68 articles after the gate's fixes (even the ones the gate would send back)
+PASS the website test passes on all 69 articles after the gate's fixes (even the ones the gate would send back)
 PASS no long dashes left in any fixed article
 
 108 checks, ALL PASSED

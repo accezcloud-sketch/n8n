@@ -198,6 +198,12 @@ for src, outs in c.items():
                 assert t['node'] in names, t['node']
 
 wf['name'] = 'Wady Cloud Blog Auto Deploy'
+# The failure log writes to a tab named "Run Errors" in the same sheet (columns
+# Timestamp, Workflow, Failed Node, Error, Execution URL). An empty tab here
+# made n8n refuse to publish ("1 node has issues").
+for n in wf['nodes']:
+    if n['name'] == 'Log Failure to Sheet':
+        n['parameters']['sheetName'] = {'__rl': True, 'mode': 'name', 'value': 'Run Errors'}
 wf['active'] = False
 wf['settings'] = {**wf['settings'], 'timezone': 'Asia/Riyadh'}
 assert list(wf.keys()) == orig_keys, (list(wf.keys()), orig_keys)
