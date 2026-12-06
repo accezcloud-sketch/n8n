@@ -309,8 +309,8 @@ const GONE = {
   'code fence in body': /console\.log|```/, 'YAML in body': /metaDescription: "duplicate"/, 'wrong Arabic heading': /ملخص المقال/,
   'link to missing article': /how-to-cut-energy-bills-in-riyadh/, 'Accez claims WhatsApp': /WhatsApp integration/, 'tenants book providers via Accez': /tenants book service providers/,
   'figure about Accez': /30%/, 'raw HTML': /<div/, 'vague link text': /\[here\]/, 'generic heading "Conclusion"': /## Conclusion/,
-  'ends with "Visit portal.accez.cloud" instead of the solution link': /portal\.accez/, 'closing line links the wrong solution page': /\(\/solutions\/service-providers\/\) keeps/,
-  'Arabic closing line links the wrong solution page': /\(\/ar\/solutions\/service-providers\/\) الذي/, 'portal.accez.cloud link inside the body': /portal\.accez/,
+  'ends with "Visit portal.accez.cloud" instead of the solution link': /portal\.accez/, 'closing line links the wrong solution page': /\(\/solutions\/3eesh-life\/\) keeps/,
+  'Arabic closing line links the wrong solution page': /\(\/ar\/solutions\/3eesh-life\/\) الذي/, 'portal.accez.cloud link inside the body': /portal\.accez/,
   'Accez claims mada, Apple Pay and STC Pay': /STC Pay/, 'Accez and ZATCA compliance': /fully compliant with ZATCA/, 'Accez and ZATCA non-compliance': /not yet certified/,
   'Accez claims e-signing': /e-sign leases/, 'Accez claims a tenant portal': /Tenant portal/, 'Accez claims dynamic pricing': /dynamic pricing that adjusts/,
   'Accez claims automatic reminders': /automatic rent reminders/, 'Accez claims minimum stay rules': /minimum stay rules per unit/, 'Accez claims inspection checklists': /inspection checklists make/,
@@ -352,10 +352,10 @@ for (const label of ['closing line links the wrong solution page', 'Arabic closi
   ok(b.gate.qualityPassed && lastOf(enP).includes('](/solutions/property-managers/)') && lastOf(arP).includes('](/ar/solutions/property-managers/)'), 'repaired, not blocked: ' + label + (b.gate.qualityPassed ? '' : ' ' + b.gate.qualityReport));
 }
 const sp = runPipeline(WF, { topic: SP_TOPIC, en: S.serviceProvider.en, ar: S.serviceProvider.ar, unsplash: UNSPLASH });
-ok(sp.plan.solution === 'service-providers' && sp.prompt.includes('/solutions/service-providers/') && sp.promptAr.includes('/ar/solutions/service-providers/'), 'service business topic: prompts ask for /solutions/service-providers/ (and /ar/...)');
-ok(sp.gate.qualityPassed, 'service business post ending with /solutions/service-providers/ passes ' + (sp.gate.qualityPassed ? '' : sp.gate.qualityReport));
+ok(sp.plan.solution === '3eesh-life' && sp.prompt.includes('/solutions/3eesh-life/') && sp.promptAr.includes('/ar/solutions/3eesh-life/'), 'service business topic: prompts ask for /solutions/3eesh-life/ (and /ar/...)');
+ok(sp.gate.qualityPassed, 'service business post ending with /solutions/3eesh-life/ passes ' + (sp.gate.qualityPassed ? '' : sp.gate.qualityReport));
 const spWrong = runPipeline(WF, { topic: SP_TOPIC, en: S.en, ar: S.ar, unsplash: UNSPLASH });
-ok(spWrong.gate.qualityPassed && lastOf(spWrong.pushed.fileContent.split('<!-- AR -->')[0]).includes('](/solutions/service-providers/)') && lastOf(spWrong.pushed.fileContent.split('<!-- AR -->')[1]).includes('](/ar/solutions/service-providers/)'), 'service business post ending with the property page: closing line replaced with the service provider page (EN and AR)');
+ok(spWrong.gate.qualityPassed && lastOf(spWrong.pushed.fileContent.split('<!-- AR -->')[0]).includes('](/solutions/3eesh-life/)') && lastOf(spWrong.pushed.fileContent.split('<!-- AR -->')[1]).includes('](/ar/solutions/3eesh-life/)'), 'service business post ending with the property page: closing line replaced with the service provider page (EN and AR)');
 const pmWrong = run({ en: S.serviceProvider.en, ar: S.serviceProvider.ar });
 ok(pmWrong.gate.qualityPassed && lastOf(pmWrong.pushed.fileContent.split('<!-- AR -->')[0]).includes('](/solutions/property-managers/)') && lastOf(pmWrong.pushed.fileContent.split('<!-- AR -->')[1]).includes('](/ar/solutions/property-managers/)'), 'property post ending with the service provider page: closing line replaced (EN and AR)');
 const { code } = loadWorkflow(WF);
@@ -364,8 +364,8 @@ const planFor = (topic, extra = {}) => runCode(code('Collect Existing Posts'), {
   nodes: { 'Find First Pending Topic': runCode(code('Find First Pending Topic'), { input: [{ json: { Topic: topic, Status: 'pending', 'Date Used': '', ...(extra.row || {}) } }] }) }
 })[0].json;
 for (const [topic, want] of [
-  ['Running a Salon Waitlist Without Losing Walk-Ins', 'service-providers'], ['Loyalty Points and Gift Cards for Spas', 'service-providers'],
-  ['Coaching Businesses: Taking Deposits for Appointments', 'service-providers'], ['Guest Messaging Templates for Serviced Apartments', 'property-managers'],
+  ['Running a Salon Waitlist Without Losing Walk-Ins', '3eesh-life'], ['Loyalty Points and Gift Cards for Spas', '3eesh-life'],
+  ['Coaching Businesses: Taking Deposits for Appointments', '3eesh-life'], ['Guest Messaging Templates for Serviced Apartments', 'property-managers'],
   ['Lease Renewals for Long-Term Tenants', 'property-managers'], ['Spa Amenities in Hotels: What Guests Expect', 'property-managers']
 ]) {
   const p = planFor(topic);
@@ -691,14 +691,14 @@ ok(!allSkipped.pushed && allSkipped.output.status === 'Nothing left to write' &&
 section('3eesh.life (Dec 2026): the service provider solution is its own brand');
 const E3_TOPIC = 'How salons and barbershops cut no-shows with deposits and walk-in rules';
 const e3 = run({ topic: E3_TOPIC });
-ok(e3.plan.solution === 'service-providers' && e3.plan.solutionName === '3eesh.life' && e3.plan.brand === '3eesh.life', 'a salon topic is written for 3eesh.life');
+ok(e3.plan.solution === '3eesh-life' && e3.plan.solutionName === '3eesh.life' && e3.plan.brand === '3eesh.life', 'a salon topic is written for 3eesh.life');
 ok(/never call it "Accez"/.test(e3.prompt) && /## heading that names 3eesh\.life/.test(e3.prompt) && !e3.prompt.includes('{{') && !e3.prompt.includes('undefined'), 'the English prompt names 3eesh.life, not Accez, for the product section');
 ok(e3.promptAr.includes('3eesh.life') && !e3.promptAr.includes('{{'), 'the Arabic prompt keeps 3eesh.life as the product name');
 const e3Body = e3.combined.body;
 const [e3En, e3Ar] = e3Body.split('<!-- AR -->').map(x => x.trim());
 ok(!/\bAccez\b/.test(e3Body) && !e3Body.includes('أكسيز'), 'Gemini writing "Accez" in a 3eesh.life post is corrected to 3eesh.life (EN and AR)');
-ok(e3En.split('\n').pop() === 'See how [3eesh.life](/solutions/service-providers/) keeps this work in one place.', 'English closing line links 3eesh.life without "the"');
-ok(e3Ar.split('\n').pop() === 'اكتشف كيف تجمع [3eesh.life](/ar/solutions/service-providers/) هذه الأعمال في مكان واحد.', 'Arabic closing line links 3eesh.life, with the feminine verb (منصة)');
+ok(e3En.split('\n').pop() === 'See how [3eesh.life](/solutions/3eesh-life/) keeps this work in one place.', 'English closing line links 3eesh.life without "the"');
+ok(e3Ar.split('\n').pop() === 'اكتشف كيف تجمع [3eesh.life](/ar/solutions/3eesh-life/) هذه الأعمال في مكان واحد.', 'Arabic closing line links 3eesh.life, with the feminine verb (منصة)');
 const e3pm = run();
 ok(e3pm.plan.brand === 'Accez' && /## heading that names Accez/.test(e3pm.prompt), 'property topics still name Accez');
 const e3DupAr = S.ar.replace('\nتعرّف على [حل أكسيز لإدارة العقارات]', '\n\nاكتشف كيف يجمع حل أكسيز لإدارة العقارات هذه الأعمال في مكان واحد.\n\nتعرّف على [حل أكسيز لإدارة العقارات]');
