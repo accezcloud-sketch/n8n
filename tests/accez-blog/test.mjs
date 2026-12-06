@@ -687,6 +687,25 @@ ok(!garbage.pushed && /^skipped: /.test(garbage.sheet.Status) && garbage.prompts
 const allSkipped = run({ en: badEm.en, ar: badEm.ar });
 ok(!allSkipped.pushed && allSkipped.output.status === 'Nothing left to write' && allSkipped.sheetUpdates.every(u => /^skipped: /.test(u.Status)), 'every pending topic fails: each is skipped and the run ends quietly (no red run)');
 
+// =====================================================================
+section('3eesh.life (Dec 2026): the service provider solution is its own brand');
+const E3_TOPIC = 'How salons and barbershops cut no-shows with deposits and walk-in rules';
+const e3 = run({ topic: E3_TOPIC });
+ok(e3.plan.solution === 'service-providers' && e3.plan.solutionName === '3eesh.life' && e3.plan.brand === '3eesh.life', 'a salon topic is written for 3eesh.life');
+ok(/never call it "Accez"/.test(e3.prompt) && /## heading that names 3eesh\.life/.test(e3.prompt) && !e3.prompt.includes('{{') && !e3.prompt.includes('undefined'), 'the English prompt names 3eesh.life, not Accez, for the product section');
+ok(e3.promptAr.includes('3eesh.life') && !e3.promptAr.includes('{{'), 'the Arabic prompt keeps 3eesh.life as the product name');
+const e3Body = e3.combined.body;
+const [e3En, e3Ar] = e3Body.split('<!-- AR -->').map(x => x.trim());
+ok(!/\bAccez\b/.test(e3Body) && !e3Body.includes('أكسيز'), 'Gemini writing "Accez" in a 3eesh.life post is corrected to 3eesh.life (EN and AR)');
+ok(e3En.split('\n').pop() === 'See how [3eesh.life](/solutions/service-providers/) keeps this work in one place.', 'English closing line links 3eesh.life without "the"');
+ok(e3Ar.split('\n').pop().includes('[3eesh.life](/ar/solutions/service-providers/)'), 'Arabic closing line links 3eesh.life');
+const e3pm = run();
+ok(e3pm.plan.brand === 'Accez' && /## heading that names Accez/.test(e3pm.prompt), 'property topics still name Accez');
+const e3DupAr = S.ar.replace('\nتعرّف على [حل أكسيز لإدارة العقارات]', '\n\nاكتشف كيف يجمع حل أكسيز لإدارة العقارات هذه الأعمال في مكان واحد.\n\nتعرّف على [حل أكسيز لإدارة العقارات]');
+const e3dup = run({ ar: e3DupAr });
+const e3DupArBody = e3dup.combined.body.split('<!-- AR -->')[1];
+ok(e3DupAr !== S.ar && !e3DupArBody.includes('اكتشف كيف يجمع حل أكسيز لإدارة العقارات هذه الأعمال في مكان واحد.') && /\]\(\/ar\/solutions\/property-managers\/\)[^\n]*$/.test(e3DupArBody.trim()), 'a duplicate closing sentence without its link is dropped');
+
 await server.close();
 console.log('\n' + count + ' checks, ' + (failures ? failures + ' FAILED' : 'ALL PASSED'));
 process.exit(failures ? 1 : 0);
