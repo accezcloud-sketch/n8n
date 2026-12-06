@@ -698,7 +698,7 @@ const e3Body = e3.combined.body;
 const [e3En, e3Ar] = e3Body.split('<!-- AR -->').map(x => x.trim());
 ok(!/\bAccez\b/.test(e3Body) && !e3Body.includes('أكسيز'), 'Gemini writing "Accez" in a 3eesh.life post is corrected to 3eesh.life (EN and AR)');
 ok(e3En.split('\n').pop() === 'See how [3eesh.life](/solutions/service-providers/) keeps this work in one place.', 'English closing line links 3eesh.life without "the"');
-ok(e3Ar.split('\n').pop().includes('[3eesh.life](/ar/solutions/service-providers/)'), 'Arabic closing line links 3eesh.life');
+ok(e3Ar.split('\n').pop() === 'اكتشف كيف تجمع [3eesh.life](/ar/solutions/service-providers/) هذه الأعمال في مكان واحد.', 'Arabic closing line links 3eesh.life, with the feminine verb (منصة)');
 const e3pm = run();
 ok(e3pm.plan.brand === 'Accez' && /## heading that names Accez/.test(e3pm.prompt), 'property topics still name Accez');
 const e3DupAr = S.ar.replace('\nتعرّف على [حل أكسيز لإدارة العقارات]', '\n\nاكتشف كيف يجمع حل أكسيز لإدارة العقارات هذه الأعمال في مكان واحد.\n\nتعرّف على [حل أكسيز لإدارة العقارات]');
