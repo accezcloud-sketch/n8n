@@ -184,6 +184,7 @@ ok(!/reminders\)/.test(r.prompt) && /automatic reminders/.test(r.prompt), 'Engli
 ok(/upfront deposit set as the full price or a percentage of it \(20%, 30%, 50% or the business's own figure\), never a fixed amount/.test(r.prompt), '3eesh.life deposits: full price or a percentage, never a fixed amount (app Policies page, Dec 2026)');
 ok(/booking confirmation by email/.test(r.prompt) && /Never say confirmations go by SMS, and never mention reminders/.test(r.prompt), '3eesh.life confirmations go by email; no SMS confirmations and no reminders (owner 2026-10-27)');
 ok(/customer records \(visits, spend and last visit only\)/.test(r.prompt), '3eesh.life customer records: visits, spend and last visit only');
+ok(/3eesh-life\/\), for service businesses that take appointments\./.test(r.prompt) && !/for barbers, salons, spas/.test(r.prompt), '3eesh.life is described for service businesses, never for one kind of business (team, 8 Dec 2026)');
 const draft = r.nodes['Check English Draft'][0].json.englishDraft;
 ok(draft.startsWith('---\ntitle:') && !draft.includes('```') && !draft.includes('Here is the blog post'), 'Check English Draft strips the code fence and chatter');
 ok(r.promptAr.includes(draft), 'Arabic prompt contains the full English article');
@@ -513,7 +514,7 @@ const enLineInAr = run({ ar: S.ar.replace('## أبرز النقاط', '*This art
 ok(enLineInAr.pushed && enLineInAr.prompts.length === 1 && !/general information for property operators and is not legal advice/.test(enLineInAr.pushed.fileContent.split('<!-- AR -->')[1]) && /ليست استشارة قانونية/.test(enLineInAr.pushed.fileContent.split('<!-- AR -->')[1]), 'English disclaimer in the Arabic half: replaced by the Arabic one, published');
 const allInOne = run({ en: S.en.replace(/^(- \*\*[^\n]*)$/m, '$1 Accez is an all-in-one platform.') });
 ok(allInOne.pushed && allInOne.prompts.length === 1 && !/all-in-one/i.test(allInOne.pushed.fileContent), '"all-in-one" about Accez: the sentence is removed, published');
-ok(/never call them hotels/.test(r.prompt) && /personal trainers/.test(r.prompt), 'prompt: serviced apartments (not hotels); providers include personal trainers');
+ok(/never call them hotels/.test(r.prompt), 'prompt: serviced apartments (not hotels)');
 ok(/Never leave an English heading/.test(r.promptAr), 'Arabic prompt: every heading and sentence in Arabic');
 
 // =====================================================================
