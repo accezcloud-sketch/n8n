@@ -181,6 +181,9 @@ ok(/What High Performers Do Differently/.test(r.prompt) && /What Breaks and Why/
 ok(/Suggested format: (HOW-TO|CHECKLIST|EXPLAINER|COMPARISON|GLOSSARY)/.test(r.prompt) && /COMPARISON OF APPROACHES/.test(r.prompt) && /Never compare competitors/.test(r.prompt), 'English prompt carries a per-topic format (comparisons of approaches, not competitors)');
 ok(/mada, Apple Pay, STC Pay/.test(r.prompt) && /e-signing/.test(r.prompt) && /say NOTHING about whether Accez complies/.test(r.prompt) && /WhatsApp integration/.test(r.prompt), 'English prompt carries the OWNER_DECISIONS never-claim list');
 ok(!/reminders\)/.test(r.prompt) && /automatic reminders/.test(r.prompt), 'English prompt no longer lists "reminders" as a feature (owner: never claim automatic reminders)');
+ok(/upfront deposit set as the full price or a percentage of it \(20%, 30%, 50% or the business's own figure\), never a fixed amount/.test(r.prompt), '3eesh.life deposits: full price or a percentage, never a fixed amount (app Policies page, Dec 2026)');
+ok(/booking confirmation by email/.test(r.prompt) && /Never say confirmations go by SMS, and never mention reminders/.test(r.prompt), '3eesh.life confirmations go by email; no SMS confirmations and no reminders (owner 2026-10-27)');
+ok(/customer records \(visits, spend and last visit only\)/.test(r.prompt), '3eesh.life customer records: visits, spend and last visit only');
 const draft = r.nodes['Check English Draft'][0].json.englishDraft;
 ok(draft.startsWith('---\ntitle:') && !draft.includes('```') && !draft.includes('Here is the blog post'), 'Check English Draft strips the code fence and chatter');
 ok(r.promptAr.includes(draft), 'Arabic prompt contains the full English article');
